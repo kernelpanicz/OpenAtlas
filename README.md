@@ -1,9 +1,7 @@
 
 <br/>
 <div align="center">
-<a href="https://github.com/ShaanCoding/ReadME-Generator">
-<img src="https://i.ibb.co/0ydcG4gS/17625d0b-60ae-48fa-a907-7fecb11ecacc-1.png" alt="Logo" width="80" height="80">
-</a>
+<img src="https://i.ibb.co/0ydcG4gS/17625d0b-60ae-48fa-a907-7fecb11ecacc-1.png" alt="Logo" width="500" height="500">
 <h3 align="center">OpenAtlas - Windows</h3>
 <p align="center">
 "Digital clocks shouldn't be 2 grand" -me
