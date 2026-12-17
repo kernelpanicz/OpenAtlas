@@ -41,13 +41,13 @@ Git Bash - https://git-scm.com/install/windows
 3. Run the emulator (Git Bash)
    ```sh
    # hold time is in seconds until it quits
-   IPX_EMU_HOLD=2000  bash emulator/run.sh
+   bash emulator/run.sh
    ```
 4. Configure things in the WebUI (https://127.0.0.1:8080)
 
 ## Roadmap
 
-- [ ] Remove hold time
+- [x] Remove hold time
 - [ ] Add features to the web ui
 
 ## Contributing
