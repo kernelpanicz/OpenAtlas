@@ -1,0 +1,2 @@
+#!/bin/sh
+echo -e "slp daemon no longer started at boot"

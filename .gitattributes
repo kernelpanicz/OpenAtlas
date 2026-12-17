@@ -4,6 +4,16 @@
 
 # Keep binary files unchanged.
 *.png binary
+*.jpg binary
+*.gif binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.eot binary
+*.fnt binary
 *.so binary
 *.so.* binary
+*.tgz binary
+*.pdf binary
+*.sha2 binary
 emulator/libs/fbsend binary

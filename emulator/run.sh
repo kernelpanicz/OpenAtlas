@@ -3,7 +3,9 @@
 #
 # Needs on Windows: Git Bash, Python 3 (with Pillow and tkinter for the
 # display viewer), curl, 7-Zip (7z), tar and powershell.exe.  Everything is
-# cached in $IPX_EMU_WORK (default: /tmp/ipxemu).
+# cached in $IPX_EMU_WORK (default: /tmp/ipxemu).  The firmware comes from
+# Filesystem.tgz in the repository; if it is missing, the script downloads
+# the official AtlasIED release.
 #
 # Environment:
 #   IPX_HTTP_PORT   host port forwarded to guest port 80 (default 8080)
@@ -17,6 +19,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$HERE/.." && pwd)"
 WORK="${IPX_EMU_WORK:-/tmp/ipxemu}"
 HTTP_PORT="${IPX_HTTP_PORT:-8080}"
 VNC_PORT="${IPX_VNC_PORT:-5900}"
@@ -209,15 +212,19 @@ if [ ! -f "$WORK/debx/linux-modules-versatile/data.tar" ]; then
   ( cd "$WORK/linuximg/modtree" && tar -cf "$WORK/debx/linux-modules-versatile/data.tar" lib )
 fi
 
-FS_ROOT="$WORK/release"
-if [ ! -f "$FS_ROOT/Filesystem.tgz" ]; then
-  echo "downloading AtlasIED IPX firmware..."
-  rm -f "$FS_ROOT/Filesystem.tgz"
-  if [ ! -s "$WORK/release.tgz" ]; then
-    curl -fsSL --retry 3 -o "$WORK/release.tgz.tmp" "$FIRMWARE_URL"
-    mv "$WORK/release.tgz.tmp" "$WORK/release.tgz"
+if [ -d "$PROJECT/AtlasIED" ] || [ -f "$PROJECT/Filesystem.tgz" ]; then
+  FS_ROOT="$PROJECT"
+else
+  FS_ROOT="$WORK/release"
+  if [ ! -f "$FS_ROOT/Filesystem.tgz" ]; then
+    echo "downloading AtlasIED IPX firmware..."
+    rm -f "$FS_ROOT/Filesystem.tgz"
+    if [ ! -s "$WORK/release.tgz" ]; then
+      curl -fsSL --retry 3 -o "$WORK/release.tgz.tmp" "$FIRMWARE_URL"
+      mv "$WORK/release.tgz.tmp" "$WORK/release.tgz"
+    fi
+    tar -xzf "$WORK/release.tgz" -C "$FS_ROOT"
   fi
-  tar -xzf "$WORK/release.tgz" -C "$FS_ROOT"
 fi
 
 echo "building initramfs..."

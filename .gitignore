@@ -14,14 +14,8 @@ __pycache__/
 /emulator/shims/fb_pi.c
 /emulator/shims/pi_*.c
 
-# Local AtlasIED firmware release files
+# Local packed firmware release files (the unpacked firmware tree is tracked)
 /Filesystem.tgz
 /IPSpeaker.sha2
 /IPX Firmware Release Notes.pdf
 /package_manifest.xml
-/AtlasIED/
-/boot/
-/etc/
-/lib/
-/mnt/
-/usr/

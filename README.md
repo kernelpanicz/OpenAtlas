@@ -35,7 +35,7 @@ OpenAtlas runs the actual AtlasIED IPX firmware (version 1.8.2.0) and the actual
 - [Python 3.12](https://www.python.org/downloads/release/python-3122/) from python.org (the installer includes tkinter)
 - [Git for Windows](https://git-scm.com/install/windows) (use Git Bash)
 - [7-Zip](https://www.7-zip.org/) with `7z` in `PATH`
-- Internet access for the first run (it downloads QEMU, Debian packages, and the AtlasIED firmware)
+- Internet access for the first run (it downloads QEMU and the Debian packages)
 
 Git Bash includes `curl`, `tar`, `cygpath`, and `powershell.exe`.
 
@@ -59,7 +59,7 @@ Git Bash includes `curl`, `tar`, `cygpath`, and `powershell.exe`.
    bash emulator/run.sh
    ```
 
-   The first run downloads QEMU for Windows, the Debian armel packages, and the official AtlasIED IPX firmware. The files stay in the cache at `/tmp/ipxemu` (`%LOCALAPPDATA%\Temp\ipxemu` on Windows). Later runs reuse the cache.
+   The first run downloads QEMU for Windows and the Debian armel packages. They stay in the cache at `/tmp/ipxemu` (`%LOCALAPPDATA%\Temp\ipxemu` on Windows). Later runs reuse the cache. The emulator uses the included unpacked AtlasIED firmware files.
 
    Keep the terminal open. The viewer window `AtlasIED IPX LCD` opens on the host. It stays black for about 20 to 30 seconds, then the welcome banner and clock appear. Press `Ctrl+C` in Git Bash to stop the emulator.
 
@@ -80,7 +80,7 @@ This tool needs `ffmpeg` in `PATH`. It converts the MP3 to WAV, uploads it to th
 
 ### Firmware Notice
 
-This repository does not include the AtlasIED firmware. `emulator/run.sh` downloads the official IPX Firmware Release 1.8.2.0 from AtlasIED on first run. AtlasIED firmware and trademarks belong to AtlasIED. This project is not affiliated with AtlasIED.
+This repository includes the unpacked official AtlasIED IPX Firmware Release 1.8.2.0 files in `AtlasIED/`, `boot/`, `etc/`, `lib/`, `mnt/`, and `usr/`. `emulator/run.sh` uses these files. If the unpacked tree is missing, it downloads the official release archive from AtlasIED. AtlasIED firmware and trademarks belong to AtlasIED. This project is not affiliated with AtlasIED.
 
 ## Roadmap
 

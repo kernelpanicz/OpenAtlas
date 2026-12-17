@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build an ARM initramfs that emulates the AtlasIED IPX filesystem.
 
-Inputs come from an extracted release tgz and extracted Debian armel .deb
-data.tar files.  Output is a newc cpio.gz image for qemu-system-arm.
+Inputs come from an unpacked firmware tree (or a release Filesystem.tgz) and
+extracted Debian armel .deb data.tar files.  Output is a newc cpio.gz image
+for qemu-system-arm.
 
 Usage:
   build_initramfs.py <filesystem-root> <deb-data-tar-dir> <out.cpio.gz>
@@ -129,11 +130,95 @@ class Image:
 
 # ------------------------------------------------------------------ firmware
 
+FIRMWARE_ROOTS = ("AtlasIED", "boot", "etc", "lib", "mnt", "usr")
+FIRMWARE_SKIP = ("lib/firmware/", "boot/", "usr/local/")
+
+# Symlinks from Filesystem.tgz.  Windows checkouts can unpack these as empty
+# files or plain text, so use this table instead of following them on disk.
+FIRMWARE_LINKS = {
+    "AtlasIED/IPSpeaker": "/AtlasIED/IPSpeaker_0x1820",
+    "AtlasIED/MandarkLCD": "/AtlasIED/MandarkLCD_0x1820",
+    "AtlasIED/Oracle": "/AtlasIED/Oracle_0x1820",
+    "AtlasIED/historian": "/AtlasIED/historian_0x1820",
+    "AtlasIED/iedupdater": "/AtlasIED/iedupdater_0x1820",
+    "AtlasIED/mandarkCallManager": "/AtlasIED/mandarkCallManager_0x1820",
+    "AtlasIED/middleMan": "/AtlasIED/middleMan_0x1820",
+    "AtlasIED/packetCapture": "/AtlasIED/packetCapture_0x1820",
+    "AtlasIED/speakermon": "/AtlasIED/speakermon_0x1820",
+    "AtlasIED/vlanManager": "/AtlasIED/vlanManager_0x1820",
+    "boot/uImage": "/boot/uImage-3.4.112-rt143-v1.3.6.1-rc1-m3_a462",
+    "etc/rc5.d/S96lldp.sh": "/etc/init.d/lldp.sh",
+    "lib/firmware/css-loader": "/lib/firmware/css-loader_ba5d",
+    "mnt/sub/libM5tSceAgent.so": "/mnt/sub/libM5tSceAgent.so_37c8",
+    "mnt/sub/libplatform.so": "/mnt/sub/libplatform.so_56d4",
+    "mnt/sub/librtp.so.1.0.0": "/mnt/sub/librtp.so.1.0.0_c708",
+    "mnt/sub/libwrtp.so.1.0.0": "/mnt/sub/libwrtp.so.1.0.0_1270",
+    "usr/local/lib/liblldpctl.so": "liblldpctl.so.4.8.0",
+    "usr/local/lib/liblldpctl.so.4": "liblldpctl.so.4.8.0",
+}
+
+FIRMWARE_EXEC = {
+    "AtlasIED/IPSpeaker_0x1820",
+    "AtlasIED/MandarkLCD_0x1820",
+    "AtlasIED/Oracle_0x1820",
+    "AtlasIED/ai_msg",
+    "AtlasIED/historian_0x1820",
+    "AtlasIED/iedupdater_0x1820",
+    "AtlasIED/mandarkCallManager_0x1820",
+    "AtlasIED/middleMan_0x1820",
+    "AtlasIED/packetCapture_0x1820",
+    "AtlasIED/speakermon_0x1820",
+    "AtlasIED/startup.sh",
+    "AtlasIED/vlanManager_0x1820",
+    "etc/init.d/lldp.sh",
+    "etc/init.d/logs.sh",
+    "etc/init.d/setslp",
+    "mnt/sub/libM5tSceAgent.so_37c8",
+    "mnt/sub/libplatform.so_56d4",
+    "mnt/sub/librtp.so.1.0.0_c708",
+    "mnt/sub/libwrtp.so.1.0.0_1270",
+    "usr/bin/alsaLoopBack",
+}
+
+
+def add_unpacked_firmware(img, fs_root):
+    for top in FIRMWARE_ROOTS:
+        base = os.path.join(fs_root, top)
+        if not os.path.isdir(base):
+            continue
+        for root, dirs, files in os.walk(base):
+            dirs.sort()
+            files.sort()
+            rel_root = os.path.relpath(root, fs_root).replace("\\", "/")
+            prefix = "" if rel_root == "." else rel_root.rstrip("/") + "/"
+            if prefix and prefix.startswith(FIRMWARE_SKIP):
+                dirs[:] = []
+                continue
+            if prefix:
+                img.add(prefix.rstrip("/"), "dir", 0o755)
+            for fn in files:
+                rel = prefix + fn
+                if rel.startswith(FIRMWARE_SKIP):
+                    continue
+                if rel in FIRMWARE_LINKS:
+                    img.symlink(rel, FIRMWARE_LINKS[rel])
+                    continue
+                src = os.path.join(root, fn)
+                if os.path.islink(src):
+                    img.symlink(rel, os.readlink(src))
+                    continue
+                with open(src, "rb") as f:
+                    data = f.read()
+                img.write(rel, data, 0o755 if rel in FIRMWARE_EXEC else 0o644)
+
+
 def add_firmware(img, fs_root):
-    tgz = os.path.join(fs_root, "Filesystem.tgz")
-    skip = ("lib/firmware/", "boot/", "usr/local/")
-    with tarfile.open(tgz) as tf:
-        img.add_tar(tf, lambda n: not n.startswith(skip))
+    if os.path.isdir(os.path.join(fs_root, "AtlasIED")):
+        add_unpacked_firmware(img, fs_root)
+    else:
+        tgz = os.path.join(fs_root, "Filesystem.tgz")
+        with tarfile.open(tgz) as tf:
+            img.add_tar(tf, lambda n: not n.startswith(FIRMWARE_SKIP))
 
     # Overlay the project web UI files (Wi-Fi setup card and save fixes).
     overlay_root = os.path.join(HERE, "overlay")
