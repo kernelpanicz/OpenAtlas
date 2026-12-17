@@ -64,49 +64,74 @@
     s.id = "ipx-tools-style";
     s.textContent =
       ".ipx-ui-card{box-sizing:border-box;grid-column:1/-1;width:100%;max-width:1172px;" +
-      "margin:0 0 2em 0;padding:1em 1.2em;background:#f2f2f2;border-radius:3px;" +
-      "color:#333;font-family:'Open Sans',Arial,Helvetica,sans-serif;font-size:14px;" +
-      "line-height:1.45;clear:both}" +
+      "margin:0 0 2em 0;background:#fff;border:1px solid #d9e2ec;border-radius:8px;" +
+      "box-shadow:0 2px 10px rgba(16,42,67,.08);color:#2d3748;" +
+      "font-family:'Open Sans',Arial,Helvetica,sans-serif;font-size:14px;" +
+      "line-height:1.45;clear:both;overflow:hidden}" +
       ".ipx-ui-card *{box-sizing:border-box}" +
-      ".ipx-ui-card h2{color:#5096cc;font-size:1.3em;font-weight:500;margin:0 0 .35em;padding:0}" +
-      ".ipx-ui-card h3{font-size:1em;font-weight:600;color:#444;margin:1.1em 0 .45em;" +
-      "padding:0 0 .25em;border-bottom:1px solid #ddd}" +
-      ".ipx-ui-card .ipx-sub{color:#666;margin:0 0 .9em;font-size:13px}" +
-      ".ipx-ui-card .ipx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));" +
+      ".ipx-ui-card .ipx-head{display:flex;flex-wrap:wrap;align-items:flex-start;" +
+      "justify-content:space-between;gap:8px 16px;padding:16px 20px 12px;" +
+      "background:linear-gradient(180deg,#f7fbff 0%,#fff 100%);border-bottom:1px solid #e6edf3}" +
+      ".ipx-ui-card .ipx-head-main{min-width:220px;flex:1}" +
+      ".ipx-ui-card h2{color:#1f5f99;font-size:1.32em;font-weight:600;margin:0;padding:0;line-height:1.25}" +
+      ".ipx-ui-card h3{font-size:1em;font-weight:600;color:#3d4d61;margin:0 0 8px;padding:0}" +
+      ".ipx-ui-card .ipx-sub{color:#607086;margin:4px 0 0;font-size:13px}" +
+      ".ipx-ui-card .ipx-body{padding:16px 20px 18px}" +
+      ".ipx-ui-card .ipx-section{border:1px solid #e2eaf2;border-radius:6px;background:#f8fafc;" +
+      "padding:12px 14px;margin-top:12px}" +
+      ".ipx-ui-card .ipx-head+.ipx-body>.ipx-section:first-child{margin-top:0}" +
+      ".ipx-ui-card .ipx-section-title{font-size:11px;font-weight:700;text-transform:uppercase;" +
+      "letter-spacing:.06em;color:#5a7189;margin:0 0 8px}" +
+      ".ipx-ui-card .ipx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));" +
       "gap:10px 16px}" +
-      ".ipx-ui-card .ipx-field{display:flex;flex-direction:column;gap:3px;font-size:13px;color:#555}" +
+      ".ipx-ui-card .ipx-field{display:flex;flex-direction:column;gap:3px;font-size:13px;color:#4a5a6e;margin:0}" +
+      ".ipx-ui-card .ipx-field>span{font-weight:600;color:#4a5a6e}" +
       ".ipx-ui-card input[type=text],.ipx-ui-card input[type=number],.ipx-ui-card input[type=password]," +
-      ".ipx-ui-card select{width:100%;min-width:0;padding:6px 8px;border:1px solid #bbb;" +
-      "border-radius:3px;background:#fff;color:#333;font-size:13px}" +
-      ".ipx-ui-card input[type=checkbox]{width:auto;margin:0}" +
-      ".ipx-ui-card .ipx-checks{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0}" +
-      ".ipx-ui-card .ipx-check{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}" +
+      ".ipx-ui-card select{width:100%;min-width:0;padding:7px 9px;border:1px solid #c3d0de;" +
+      "border-radius:4px;background:#fff;color:#2d3748;font-size:13px}" +
+      ".ipx-ui-card input:focus,.ipx-ui-card select:focus{outline:none;border-color:#5096cc;" +
+      "box-shadow:0 0 0 2px rgba(80,150,204,.18)}" +
+      ".ipx-ui-card input[type=checkbox]{width:auto;margin:0;accent-color:#0568b6}" +
+      ".ipx-ui-card .ipx-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));" +
+      "gap:8px 16px;margin:0}" +
+      ".ipx-ui-card .ipx-check{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;" +
+      "padding:6px 9px;border:1px solid #e2eaf2;border-radius:4px;background:#fff}" +
       ".ipx-ui-card .ipx-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}" +
-      ".ipx-ui-card button{padding:7px 14px;border:1px solid #999;border-radius:3px;" +
-      "background:#fafafa;color:#333;cursor:pointer;font-size:13px;font-weight:500}" +
-      ".ipx-ui-card button:hover{background:#ececec}" +
+      ".ipx-ui-card .ipx-section .ipx-actions{margin-top:0}" +
+      ".ipx-ui-card button{padding:7px 14px;border:1px solid #b9c7d6;border-radius:4px;" +
+      "background:#fff;color:#2d3748;cursor:pointer;font-size:13px;font-weight:600;" +
+      "transition:background .12s ease,border-color .12s ease}" +
+      ".ipx-ui-card button:hover{background:#eef4fa;border-color:#9db3c9}" +
       ".ipx-ui-card button:disabled{opacity:.55;cursor:default}" +
       ".ipx-ui-card button.ipx-primary{background:#0568b6;border-color:#0568b6;color:#fff}" +
-      ".ipx-ui-card button.ipx-primary:hover{background:#045a9e}" +
-      ".ipx-ui-card button.ipx-danger{background:#b02a2a;border-color:#b02a2a;color:#fff}" +
-      ".ipx-ui-card button.ipx-danger:hover{background:#941f1f}" +
-      ".ipx-ui-card .ipx-msg{min-height:18px;margin:9px 0 0;font-size:13px;color:#0568b6;" +
+      ".ipx-ui-card button.ipx-primary:hover{background:#045a9e;border-color:#045a9e}" +
+      ".ipx-ui-card button.ipx-danger{background:#fff;border-color:#d99a9a;color:#b02a2a}" +
+      ".ipx-ui-card button.ipx-danger:hover{background:#fdf2f2;border-color:#c97d7d}" +
+      ".ipx-ui-card .ipx-msg{min-height:18px;margin:10px 0 0;font-size:13px;color:#0568b6;" +
       "white-space:pre-wrap}" +
       ".ipx-ui-card .ipx-msg.ipx-ok{color:#1e7a3c}" +
       ".ipx-ui-card .ipx-msg.ipx-err{color:#b02a2a}" +
-      ".ipx-ui-card .ipx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));" +
-      "gap:10px;margin:10px 0}" +
-      ".ipx-ui-card .ipx-tile{background:#fff;border:1px solid #ddd;border-radius:3px;padding:8px 10px}" +
-      ".ipx-ui-card .ipx-tile b{display:block;font-size:11px;text-transform:uppercase;" +
-      "color:#888;letter-spacing:.04em;margin-bottom:2px}" +
-      ".ipx-ui-card .ipx-tile span{font-size:14px;word-break:break-word}" +
-      ".ipx-ui-card .ipx-inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}" +
-      ".ipx-ui-card .ipx-inline input,.ipx-ui-card .ipx-inline select{flex:1;min-width:160px;max-width:420px}" +
-      ".ipx-ui-card .ipx-status-line{font-size:13px;margin:5px 0;color:#444}" +
-      ".ipx-ui-card details{margin-top:10px}" +
-      ".ipx-ui-card summary{cursor:pointer;font-weight:600;color:#444;padding:4px 0}" +
-      ".ipx-ui-card pre{background:#1e1e1e;color:#ddd;padding:10px;border-radius:3px;" +
-      "max-height:230px;overflow:auto;font-size:12px;white-space:pre-wrap;margin:8px 0 0}";
+      ".ipx-ui-card .ipx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));" +
+      "gap:10px;margin:0}" +
+      ".ipx-ui-card .ipx-tile{background:#fff;border:1px solid #e2eaf2;border-radius:5px;padding:9px 11px}" +
+      ".ipx-ui-card .ipx-tile b{display:block;font-size:10px;text-transform:uppercase;" +
+      "color:#7b8da3;letter-spacing:.05em;margin-bottom:2px}" +
+      ".ipx-ui-card .ipx-tile span{font-size:14px;color:#263445;word-break:break-word}" +
+      ".ipx-ui-card .ipx-inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}" +
+      ".ipx-ui-card .ipx-inline input,.ipx-ui-card .ipx-inline select{flex:1;min-width:170px;max-width:460px}" +
+      ".ipx-ui-card .ipx-status-line{font-size:13px;margin:0;color:#3d4d61;padding:8px 10px;" +
+      "background:#fff;border:1px solid #e2eaf2;border-radius:4px;word-break:break-word}" +
+      ".ipx-ui-card .ipx-details{margin-top:12px;border:1px solid #e2eaf2;border-radius:6px;" +
+      "background:#f8fafc;padding:0}" +
+      ".ipx-ui-card summary{cursor:pointer;font-weight:600;color:#3d4d61;padding:10px 14px;" +
+      "font-size:13px;border-radius:6px}" +
+      ".ipx-ui-card summary:hover{background:#eef4fa}" +
+      ".ipx-ui-card .ipx-details-body{padding:0 14px 14px}" +
+      ".ipx-ui-card pre{background:#1e2733;color:#dbe7f3;padding:10px 12px;border-radius:4px;" +
+      "max-height:230px;overflow:auto;font-size:12px;white-space:pre-wrap;margin:10px 0 0}" +
+      "@media(max-width:640px){.ipx-ui-card .ipx-head{padding:14px 14px 10px}" +
+      ".ipx-ui-card .ipx-body{padding:14px 14px 16px}.ipx-ui-card .ipx-grid{" +
+      "grid-template-columns:1fr}.ipx-ui-card .ipx-checks{grid-template-columns:1fr}}";
     document.head.appendChild(s);
   }
 
@@ -352,29 +377,38 @@
   function buildInformacastCard() {
     if (pageName() !== "services") return;
     var html =
+      '<div class="ipx-head"><div class="ipx-head-main">' +
       '<h2>InformaCast</h2>' +
-      '<div class="ipx-sub">Full InformaCast service setup for this speaker. ' +
-      'The device registers to the configured server URLs and reports its state below.</div>' +
-      '<div id="ix-ic-status" class="ipx-status-line">Loading registration status...</div>' +
+      '<div class="ipx-sub">Server registration, service switches, and timing for this speaker.</div>' +
+      '</div></div>' +
+      '<div class="ipx-body">' +
+      '<div class="ipx-section"><div class="ipx-section-title">Registration status</div>' +
+      '<div id="ix-ic-status" class="ipx-status-line">Loading registration status...</div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Service</div>' +
       '<div class="ipx-checks">';
     IC_BOOL.forEach(function (def) {
       html += '<label class="ipx-check"><input type="checkbox" id="ix-ic-' + def[0] + '">' +
         escapeHtml(def[1]) + '</label>';
     });
-    html += '</div><h3>InformaCast server URLs</h3><div class="ipx-grid">';
-    IC_TEXT_MAIN.forEach(function (def) { html += icFieldHtml(def); });
-    html += '</div><h3>Service settings</h3><div class="ipx-grid">';
-    IC_NUM_MAIN.forEach(function (def) { html += icNumHtml(def); });
-    html += '</div><details><summary>Advanced network, audio and output options</summary>' +
+    html += '</div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Server URLs</div>' +
       '<div class="ipx-grid">';
+    IC_TEXT_MAIN.forEach(function (def) { html += icFieldHtml(def); });
+    html += '</div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Registration &amp; timing</div>' +
+      '<div class="ipx-grid">';
+    IC_NUM_MAIN.forEach(function (def) { html += icNumHtml(def); });
+    html += '</div></div>' +
+      '<details class="ipx-details"><summary>Advanced network, audio and output options</summary>' +
+      '<div class="ipx-details-body"><div class="ipx-grid">';
     IC_ADV_TEXT.forEach(function (def) { html += icFieldHtml(def); });
     IC_ADV_NUM.forEach(function (def) { html += icNumHtml(def); });
-    html += '</div></details>' +
+    html += '</div></div></details>' +
       '<div class="ipx-actions">' +
       '<button type="button" class="ipx-primary" id="ix-ic-save">Save InformaCast</button>' +
       '<button type="button" id="ix-ic-reload">Reload settings</button>' +
       '<button type="button" id="ix-ic-refresh">Refresh registration</button>' +
-      '</div><div id="ix-ic-msg" class="ipx-msg"></div>';
+      '</div><div id="ix-ic-msg" class="ipx-msg"></div></div>';
     var card = mountCard("ipx-informacast-card", html);
     if (!card) return;
 
@@ -490,22 +524,31 @@
   function buildStatusCard() {
     if (pageName() !== "status") return;
     var html =
+      '<div class="ipx-head"><div class="ipx-head-main">' +
       '<h2>Device Overview &amp; Quick Controls</h2>' +
       '<div class="ipx-sub">Live summary from the device API and quick service tests.</div>' +
+      '</div></div>' +
+      '<div class="ipx-body">' +
+      '<div class="ipx-section"><div class="ipx-section-title">Device status</div>' +
       '<div class="ipx-tiles" id="ix-st-tiles"><div class="ipx-tile"><b>Status</b>' +
-      '<span>Loading device data...</span></div></div>' +
+      '<span>Loading device data...</span></div></div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Display banner</div>' +
       '<div class="ipx-inline">' +
       '<input type="text" id="ix-st-banner-text" value="AtlasIED IPX test banner" ' +
       'aria-label="Banner text" placeholder="Text for scrolling banner test">' +
       '<button type="button" id="ix-st-banner">Scroll test banner</button>' +
-      '</div>' +
+      '</div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Service tests</div>' +
       '<div class="ipx-actions">' +
       '<button type="button" id="ix-st-audio">Play test audio</button>' +
       '<button type="button" id="ix-st-display">Test display</button>' +
+      '</div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Device actions</div>' +
+      '<div class="ipx-actions">' +
       '<button type="button" id="ix-st-save">Save configuration</button>' +
       '<button type="button" id="ix-st-reboot" class="ipx-danger">Reboot device</button>' +
       '<button type="button" id="ix-st-refresh">Refresh</button>' +
-      '</div><div id="ix-st-msg" class="ipx-msg"></div>';
+      '</div></div><div id="ix-st-msg" class="ipx-msg"></div></div>';
     var card = mountCard("ipx-status-card", html);
     if (!card) return;
     var tiles = card.querySelector("#ix-st-tiles");
@@ -596,16 +639,20 @@
       opts += '<option value="' + escapeHtml(m.value) + '">' + escapeHtml(m.label) + '</option>';
     });
     var html =
+      '<div class="ipx-head"><div class="ipx-head-main">' +
       '<h2>Model &amp; Hardware Diagnostics</h2>' +
       '<div class="ipx-sub">Change the device model used for display and audio behavior, ' +
-      'or run the built-in hardware tests.</div>' +
-      '<div id="ix-hw-info" class="ipx-status-line">Loading device information...</div>' +
+      'or run the built-in hardware tests.</div></div></div>' +
+      '<div class="ipx-body">' +
+      '<div class="ipx-section"><div class="ipx-section-title">Current device</div>' +
+      '<div id="ix-hw-info" class="ipx-status-line">Loading device information...</div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Device model</div>' +
       '<div class="ipx-inline">' +
-      '<label for="ix-hw-model" style="font-weight:600">Device model</label>' +
+      '<label for="ix-hw-model" style="font-weight:600">Model</label>' +
       '<select id="ix-hw-model">' + opts + '</select>' +
       '<button type="button" class="ipx-primary" id="ix-hw-apply">Apply model</button>' +
-      '</div>' +
-      '<h3>Hardware tests</h3>' +
+      '</div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Hardware tests</div>' +
       '<div class="ipx-actions">' +
       '<button type="button" data-hw-test="/test/audio">Test audio</button>' +
       '<button type="button" data-hw-test="/test/display">Test display</button>' +
@@ -613,7 +660,7 @@
       '<button type="button" data-hw-test="/test/relay">Test relay</button>' +
       '<button type="button" data-hw-test="/test/sensor/1">Test sensor 1</button>' +
       '<button type="button" data-hw-test="/test/sensor/2">Test sensor 2</button>' +
-      '</div><div id="ix-hw-msg" class="ipx-msg"></div>';
+      '</div></div><div id="ix-hw-msg" class="ipx-msg"></div></div>';
     var card = mountCard("ipx-hardware-card", html);
     if (!card) return;
     var infoEl = card.querySelector("#ix-hw-info");
@@ -693,10 +740,15 @@
   function buildNetworkCard() {
     if (pageName() !== "network") return;
     var html =
+      '<div class="ipx-head"><div class="ipx-head-main">' +
       '<h2>Network Tools</h2>' +
       '<div class="ipx-sub">Interface counters and connectivity checks from the device shell.</div>' +
+      '</div></div>' +
+      '<div class="ipx-body">' +
+      '<div class="ipx-section"><div class="ipx-section-title">Interface status</div>' +
       '<div class="ipx-tiles" id="ix-net-tiles"><div class="ipx-tile"><b>Network</b>' +
-      '<span>Loading network data...</span></div></div>' +
+      '<span>Loading network data...</span></div></div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Connectivity tools</div>' +
       '<div class="ipx-inline">' +
       '<input type="text" id="ix-net-host" value="10.0.2.2" ' +
       'placeholder="Host name or IP address" aria-label="Host name or IP address">' +
@@ -704,8 +756,8 @@
       '<button type="button" id="ix-net-dns">DNS lookup</button>' +
       '<button type="button" id="ix-net-refresh">Refresh</button>' +
       '</div>' +
-      '<pre id="ix-net-output" style="display:none"></pre>' +
-      '<div id="ix-net-msg" class="ipx-msg"></div>';
+      '<pre id="ix-net-output" style="display:none"></pre></div>' +
+      '<div id="ix-net-msg" class="ipx-msg"></div></div>';
     var card = mountCard("ipx-network-tools-card", html);
     if (!card) return;
     var tiles = card.querySelector("#ix-net-tiles");
@@ -786,17 +838,23 @@
   function buildAdminCard() {
     if (pageName() !== "admin") return;
     var html =
+      '<div class="ipx-head"><div class="ipx-head-main">' +
       '<h2>Configuration Backup &amp; Maintenance</h2>' +
       '<div class="ipx-sub">Export the complete device configuration or save and ' +
-      'restart the device from one place.</div>' +
+      'restart the device from one place.</div></div></div>' +
+      '<div class="ipx-body">' +
+      '<div class="ipx-section"><div class="ipx-section-title">Backup &amp; summary</div>' +
       '<div class="ipx-actions">' +
       '<button type="button" class="ipx-primary" id="ix-adm-backup">Download config backup</button>' +
       '<button type="button" id="ix-adm-summary">Show config summary</button>' +
+      '</div>' +
+      '<div id="ix-adm-summary-text" class="ipx-status-line" style="margin-top:10px"></div></div>' +
+      '<div class="ipx-section"><div class="ipx-section-title">Device actions</div>' +
+      '<div class="ipx-actions">' +
       '<button type="button" id="ix-adm-save">Save configuration</button>' +
       '<button type="button" id="ix-adm-reboot" class="ipx-danger">Reboot device</button>' +
-      '</div>' +
-      '<div id="ix-adm-summary-text" class="ipx-status-line"></div>' +
-      '<div id="ix-adm-msg" class="ipx-msg"></div>';
+      '</div></div>' +
+      '<div id="ix-adm-msg" class="ipx-msg"></div></div>';
     var card = mountCard("ipx-admin-tools-card", html);
     if (!card) return;
     var msgEl = card.querySelector("#ix-adm-msg");

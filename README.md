@@ -69,13 +69,13 @@ Git Bash includes `curl`, `tar`, `cygpath`, and `powershell.exe`.
 
 ### WebUI Add-on Cards (Playable Devices)
 
-The emulator injects extra cards into the stock IPX Angular pages. The device WebUI is still the real firmware UI.
+The emulator injects extra cards into the stock IPX Angular pages. The device WebUI is still the real firmware UI. Each card has a header, grouped sections, and consistent fields and buttons.
 
-- **Status**: live device overview and quick controls (scroll banner test, test audio/display, save, reboot).
-- **Services**: full InformaCast card with server URLs, timing, priority, gain, advanced RTP/audio/logger/flasher options, save, and registration status.
-- **Hardware**: model selector with runtime model apply plus audio, display, microphone, relay, and sensor tests. The default emulated model is `IP-SDMF`.
-- **Network**: interface counters, ping, and DNS lookup.
-- **Administration**: configuration backup download, config summary, save, and reboot.
+- **Status**: live device overview tiles, display banner, service tests (audio/display), and device actions (save, reboot, refresh).
+- **Services**: InformaCast card with registration status, service switches, server URLs, registration and timing, a collapsible advanced section (RTP/audio/logger/flasher), and save/reload/refresh.
+- **Hardware**: current device info, model selector with runtime model apply, and audio, display, microphone, relay, and sensor tests. The default emulated model is `IP-SDMF`.
+- **Network**: interface status tiles, ping, DNS lookup, and refresh.
+- **Administration**: backup and config summary, plus save and reboot.
 
 The startup banner scrolls at a 50 fps target. The emulated CPU saturates at 60 fps under QEMU TCG.
 
@@ -83,7 +83,7 @@ Default ports: WebUI `8080`, API `7436`, updater `1764`, speaker control `8088`,
 
 ### InformaCast Server (Python GUI)
 
-`emulator/informacast_server.py` is a small InformaCast server with a custom tkinter GUI. It handles IPX speaker registration, speaker config files, heartbeat passwords, text banners, and G.711 u-law RTP multicast audio.
+`emulator/informacast_server.py` is a small InformaCast server with a custom tkinter GUI. It handles IPX speaker registration, speaker config files, heartbeat passwords, text banners, text to speech (TTS), text + audio broadcasts, and G.711 u-law RTP multicast audio.
 
 1. Start the server in a Git Bash window:
    ```sh
@@ -102,13 +102,16 @@ Default ports: WebUI `8080`, API `7436`, updater `1764`, speaker control `8088`,
    If the emulator was already running before the server started, restart the emulator so it registers. You can also check **Services -> InformaCast** in the WebUI: InformaCast must be enabled and the static server URL must be `http://10.0.2.2:8081`.
 
 3. Use the GUI:
-   - **Start Broadcast** sends a test tone (100-8000 Hz) or a WAV file to selected speakers, or to all registered speakers when none are selected. **Stop Broadcast** ends the stream.
-   - **Send Test Banner** scrolls short text on the IPX LCD.
-   - Multicast group, RTP port, volume, priority, TTL, and loop are configurable. Default stream is `239.0.1.2:20502`.
+   - **Start Broadcast** sends a test tone (100-8000 Hz), a WAV file, or **Text to speech** to selected speakers, or to all registered speakers when none are selected. **Stop Broadcast** ends the stream.
+   - **Text to speech** uses Windows PowerShell (`emulator/tts.ps1`, SAPI voices such as Microsoft David and Zira). Choose the voice and rate (-10 to 10). On non-Windows systems the server falls back to `espeak-ng` / `espeak` if installed.
+   - **Text + audio**: tick **Show text banner with audio** and type banner text. The banner scrolls on the IPX LCD while the audio plays. If the banner field is empty during a TTS broadcast, the TTS text is used for the banner.
+   - **Send Test Banner** scrolls short text on the IPX LCD without audio.
+   - Multicast group, RTP port, volume, priority, TTL, and **Loop WAV / TTS** are configurable. Default stream is `239.0.1.2:20502`. Tones run continuously until **Stop Broadcast**.
+   - For emulated speakers (registered from `127.0.0.1` / `10.0.2.x`), the server also plays the broadcast audio on the host PC: looped tone, WAV, or TTS. This is the **PC audio monitor** shown in the broadcast status, because the emulated IPX has no DSP audio path.
 
 For real IPX hardware, run the server with `--bind 0.0.0.0 --port 8081` and set the speaker's InformaCast static server URL to `http://<PC-IP>:8081`. The server sends commands to the speaker IP and registered control port (8080) automatically. For the emulator it uses `127.0.0.1:8088`, which `emulator/run.sh` forwards to the guest speaker control port.
 
-Note: in the emulator, registration and banner text work end to end. The emulated RTP audio stack cannot join the multicast session, so the speaker rejects the broadcast start command with `Failed to Join multicast session`; audio playback needs a real IPX device.
+Note: in the emulator, registration, broadcast start/stop, text banners, and text + audio work end to end. The emulator preload shim (`emulator/libs/libshm.so.1`, built from `emulator/shims/shm_shim.c` with `emulator/shims/shm.map`) accepts the speaker's RTP start/stop calls so the firmware command succeeds; real multicast RTP is still sent for real IPX hardware. For the emulator, audio is heard through the host PC audio monitor.
 
 ### Play an MP3 Announcement (Optional)
 

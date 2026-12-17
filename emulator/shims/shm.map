@@ -1,0 +1,9 @@
+{
+  global:
+    open;
+    ioctl;
+    wiStart_RTP_Playback_Stream;
+    wiStop_RTP_Playback_Stream;
+  local:
+    *;
+};

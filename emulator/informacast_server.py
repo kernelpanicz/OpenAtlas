@@ -28,9 +28,12 @@ import math
 import os
 import random
 import re
+import shutil
 import socket
 import struct
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -53,6 +56,8 @@ DEFAULT_PRIORITY = 1
 PAYLOAD_TYPE_PCMU = 0
 SAMPLES_PER_PACKET = 160
 SAMPLE_RATE = 8000
+HERE = os.path.dirname(os.path.abspath(__file__))
+TTS_SCRIPT = os.path.join(HERE, "tts.ps1")
 
 # ---------------------------------------------------------------------------
 # G.711 u-law helpers
@@ -156,6 +161,134 @@ def tone_chunk(freq, start_index, amplitude=12000.0):
             s = -32768
         out[n] = table[s + 32768]
     return bytes(out)
+
+
+def write_tone_wav(path, freq, rate=8000, amplitude=12000.0, seconds=0.5):
+    """Write a PCM WAV tone for the host audio monitor (looped)."""
+    freq = float(freq)
+    cycles = max(1, int(round(freq * seconds)))
+    count = max(1, int(round(rate * cycles / freq)))
+    frames = bytearray()
+    omega = 2.0 * math.pi * freq / rate
+    for i in range(count):
+        s = int(amplitude * math.sin(omega * i))
+        frames += struct.pack("<h", s)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+
+
+# ---------------------------------------------------------------------------
+# Text to speech (Windows SAPI through tts.ps1; espeak fallback elsewhere)
+# ---------------------------------------------------------------------------
+
+
+def _powershell_exe():
+    return (
+        shutil.which("powershell.exe")
+        or shutil.which("powershell")
+        or shutil.which("pwsh")
+    )
+
+
+def list_tts_voices():
+    """Return [{name, culture}] from the local SAPI voices."""
+    ps = _powershell_exe()
+    if not ps or not os.path.isfile(TTS_SCRIPT):
+        return []
+    try:
+        res = subprocess.run(
+            [
+                ps,
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                TTS_SCRIPT,
+                "-ListVoices",
+            ],
+            capture_output=True,
+            timeout=20,
+        )
+    except Exception:
+        return []
+    out = res.stdout.decode("utf-8", "replace")
+    voices = []
+    for line in out.splitlines():
+        line = line.strip()
+        if "|" not in line:
+            continue
+        name, culture = line.split("|", 1)
+        name = name.strip()
+        if name:
+            voices.append({"name": name, "culture": culture.strip()})
+    return voices
+
+
+def synthesize_tts(text, voice="", rate=0):
+    """Render text to a temporary WAV file and return its path."""
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("TTS text is empty")
+    tmpdir = tempfile.gettempdir()
+    fd, text_path = tempfile.mkstemp(prefix="openatlas_tts_", suffix=".txt", dir=tmpdir)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    fd, wav_path = tempfile.mkstemp(prefix="openatlas_tts_", suffix=".wav", dir=tmpdir)
+    os.close(fd)
+    try:
+        ps = _powershell_exe()
+        if ps and os.path.isfile(TTS_SCRIPT):
+            try:
+                rate_i = max(-10, min(10, int(rate)))
+            except (TypeError, ValueError):
+                rate_i = 0
+            cmd = [
+                ps,
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                TTS_SCRIPT,
+                "-TextFile",
+                text_path,
+                "-OutFile",
+                wav_path,
+                "-Rate",
+                str(rate_i),
+            ]
+            if voice:
+                cmd += ["-Voice", voice]
+            res = subprocess.run(cmd, capture_output=True, timeout=60)
+            if res.returncode != 0 or not os.path.isfile(wav_path) or os.path.getsize(wav_path) < 44:
+                err = (res.stderr or res.stdout).decode("utf-8", "replace").strip()
+                raise RuntimeError("TTS failed: %s" % (err[:200] or "PowerShell error"))
+        else:
+            espeak = shutil.which("espeak-ng") or shutil.which("espeak")
+            if not espeak:
+                raise RuntimeError("Text to speech needs Windows PowerShell or espeak")
+            try:
+                rate_i = max(-10, min(10, int(rate)))
+            except (TypeError, ValueError):
+                rate_i = 0
+            cmd = [espeak, "-w", wav_path, "-s", str(max(80, 175 + rate_i * 18)), text]
+            res = subprocess.run(cmd, capture_output=True, timeout=60)
+            if res.returncode != 0 or not os.path.isfile(wav_path) or os.path.getsize(wav_path) < 44:
+                raise RuntimeError("TTS engine failed")
+        return wav_path
+    except Exception:
+        try:
+            os.unlink(wav_path)
+        except OSError:
+            pass
+        raise
+    finally:
+        try:
+            os.unlink(text_path)
+        except OSError:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -338,6 +471,111 @@ class Broadcaster:
         return was_active, targets
 
 
+class HostAudioMonitor:
+    """Play broadcast audio on this PC for emulated speakers.
+
+    The emulated IPX has no DSP/multicast audio path, so the server plays the
+    same audio locally while the emulated speaker accepts the broadcast.
+    """
+
+    def __init__(self, state):
+        self.state = state
+        self.lock = threading.Lock()
+        self.proc = None
+        self.temp_file = None
+        self.playing = False
+        self._winsound = None
+        if sys.platform == "win32":
+            try:
+                import winsound
+                self._winsound = winsound
+            except Exception:
+                self._winsound = None
+
+    def is_playing(self):
+        with self.lock:
+            return self.playing
+
+    def play(self, path, loop=False, temp_file=None):
+        self.stop()
+        with self.lock:
+            self.temp_file = temp_file
+        if self._winsound is not None:
+            flags = self._winsound.SND_FILENAME | self._winsound.SND_ASYNC
+            if loop:
+                flags |= self._winsound.SND_LOOP
+            try:
+                self._winsound.PlaySound(path, flags)
+                with self.lock:
+                    self.playing = True
+                self.state.log(
+                    "Host audio monitor: playing %s%s"
+                    % (os.path.basename(path), " (loop)" if loop else ""),
+                    "INFO",
+                )
+                return True
+            except Exception as exc:
+                self.state.log("Host audio monitor failed: %s" % exc, "WARN")
+                self.stop()
+                return False
+        # Non-Windows fallback: ffplay / paplay / aplay.
+        candidates = []
+        ffplay = shutil.which("ffplay")
+        if ffplay:
+            cmd = [ffplay, "-nodisp", "-autoexit", "-loglevel", "quiet"]
+            if loop:
+                cmd += ["-loop", "0"]
+            candidates.append(cmd + [path])
+        for exe_name in ("paplay", "aplay"):
+            exe = shutil.which(exe_name)
+            if exe:
+                candidates.append([exe, path])
+        for cmd in candidates:
+            try:
+                self.proc = subprocess.Popen(
+                    cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+                with self.lock:
+                    self.playing = True
+                self.state.log(
+                    "Host audio monitor: playing %s%s"
+                    % (os.path.basename(path), " (loop)" if loop else ""),
+                    "INFO",
+                )
+                return True
+            except Exception:
+                self.proc = None
+        self.state.log("Host audio monitor: no audio player found", "WARN")
+        self.stop()
+        return False
+
+    def stop(self):
+        with self.lock:
+            ws = self._winsound
+            proc = self.proc
+            temp = self.temp_file
+            self.proc = None
+            self.temp_file = None
+            was = self.playing
+            self.playing = False
+        if ws is not None:
+            try:
+                ws.PlaySound(None, 0)
+            except Exception:
+                pass
+        if proc is not None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+        if temp:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+        return was
+
+
 class InformaCastState:
     def __init__(
         self,
@@ -359,6 +597,9 @@ class InformaCastState:
         self.logs = collections.deque(maxlen=1000)
         self.log_seq = 0
         self.broadcaster = Broadcaster(self)
+        self.audio_monitor = HostAudioMonitor(self)
+        self._stop_lock = threading.Lock()
+        self._last_stop_gen = -1
         self.started_at = time.time()
         self.httpd = None
         self.http_thread = None
@@ -445,6 +686,7 @@ class InformaCastState:
                 "broadcast": {
                     "active": self.broadcaster.is_active(),
                     "status": self.broadcaster.status(),
+                    "monitor": self.audio_monitor.is_playing(),
                 },
                 "started_at": self.started_at,
             }
@@ -474,7 +716,7 @@ class InformaCastState:
         host, port = sp.command_target(self.speaker_host, self.speaker_port)
         conn = None
         try:
-            conn = http.client.HTTPConnection(host, port, timeout=4)
+            conn = http.client.HTTPConnection(host, port, timeout=8)
             conn.request("GET", path, headers={"Connection": "close"})
             resp = conn.getresponse()
             body = resp.read().decode("utf-8", "replace").strip()
@@ -508,6 +750,19 @@ class InformaCastState:
             )
         return False
 
+    def _is_emulator_speaker(self, sp):
+        # QEMU slirp forwards guest connections to the host loopback, and the
+        # speaker registers from 127.0.0.1 (or 10.0.2.x on some setups).
+        return sp.ip in ("127.0.0.1", "::1") or sp.ip.startswith("10.0.2.")
+
+    @staticmethod
+    def _cleanup_temp(path):
+        if path:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
     def start_broadcast(
         self,
         macs,
@@ -520,11 +775,23 @@ class InformaCastState:
         priority,
         ttl,
         loop,
+        tts_text="",
+        tts_voice="",
+        tts_rate=0,
+        banner_enabled=False,
+        banner_text="",
+        banner_speed=5,
+        banner_reps=1,
     ):
         targets = self.select_speakers(macs)
         if not targets:
             self.log("Start broadcast: no speakers registered", "WARN")
             return False
+
+        temp_tts = None
+        monitor_source = wav_path if source == "wav" else None
+        monitor_temp = None
+        freq = None
         if source == "wav":
             try:
                 chunks = load_wav_ulaw(wav_path)
@@ -535,6 +802,34 @@ class InformaCastState:
                 os.path.basename(wav_path),
                 len(chunks) * SAMPLES_PER_PACKET / float(SAMPLE_RATE),
             )
+            monitor_source = wav_path
+
+            def factory():
+                return iter(list(chunks))
+
+        elif source == "tts":
+            tts_text = (tts_text or "").strip()
+            if not tts_text:
+                self.log("Start broadcast: TTS text is empty", "ERROR")
+                return False
+            self.log(
+                "Synthesizing speech with %s..." % (tts_voice or "default voice"),
+                "INFO",
+            )
+            try:
+                temp_tts = synthesize_tts(tts_text, tts_voice, tts_rate)
+                chunks = load_wav_ulaw(temp_tts)
+            except Exception as exc:
+                self.log("Text to speech failed: %s" % exc, "ERROR")
+                self._cleanup_temp(temp_tts)
+                return False
+            short = tts_text if len(tts_text) <= 36 else tts_text[:35] + "..."
+            source_desc = 'TTS "%s" (%.1fs)' % (
+                short,
+                len(chunks) * SAMPLES_PER_PACKET / float(SAMPLE_RATE),
+            )
+            monitor_source = temp_tts
+            monitor_temp = temp_tts
 
             def factory():
                 return iter(list(chunks))
@@ -549,14 +844,23 @@ class InformaCastState:
                     yield tone_chunk(freq, idx)
                     idx += SAMPLES_PER_PACKET
 
-        # Stop any previous broadcast first.
+        # Stop any previous broadcast first. The speaker ignores a second
+        # identical stop request, so send at most one stop per broadcast.
+        self.audio_monitor.stop()
+        prev_gen = self.broadcaster.generation
         was_active, old_targets = self.broadcaster.stop(send_stop=True)
         if was_active:
-            for sp in old_targets:
-                path = self._stop_path(
-                    self.broadcaster.stream, self.broadcaster.rtp_port
-                )
-                self.send_command(sp, path, "Stop broadcast (previous)")
+            claim = False
+            with self._stop_lock:
+                if self._last_stop_gen != prev_gen:
+                    self._last_stop_gen = prev_gen
+                    claim = True
+            if claim:
+                for sp in old_targets:
+                    path = self._stop_path(
+                        self.broadcaster.stream, self.broadcaster.rtp_port
+                    )
+                    self.send_command(sp, path, "Stop broadcast (previous)")
 
         self.log(
             "Starting broadcast: %s -> %s on %s:%d vol=%s prio=%s ttl=%s"
@@ -580,7 +884,22 @@ class InformaCastState:
                 ok_targets.append(sp)
         if not ok_targets:
             self.log("No speaker accepted the broadcast start command", "ERROR")
+            self._cleanup_temp(temp_tts)
             return False
+
+        # Optional text + audio: show the message on the LCD while audio runs.
+        if banner_enabled:
+            btext = (banner_text or "").strip()
+            if not btext and source == "tts":
+                btext = (tts_text or "").strip()
+            if btext:
+                self.log("Text + audio banner: %r" % btext, "INFO")
+                self._send_short_text_to(
+                    ok_targets, btext, banner_speed, banner_reps, priority
+                )
+            else:
+                self.log("Text + audio banner skipped: banner text is empty", "WARN")
+
         self.broadcaster.start(
             ok_targets,
             source_desc,
@@ -590,6 +909,33 @@ class InformaCastState:
             ttl,
             loop,
         )
+
+        # Emulated speakers have no working DSP/multicast path: play the same
+        # audio on this PC so the broadcast is audible.
+        emu_targets = [sp for sp in ok_targets if self._is_emulator_speaker(sp)]
+        if emu_targets:
+            monitor_path = monitor_source
+            if source == "tone":
+                fd, monitor_path = tempfile.mkstemp(
+                    prefix="openatlas_tone_", suffix=".wav", dir=tempfile.gettempdir()
+                )
+                os.close(fd)
+                try:
+                    write_tone_wav(monitor_path, freq)
+                    monitor_temp = monitor_path
+                except Exception as exc:
+                    self.log("Cannot make monitor tone: %s" % exc, "WARN")
+                    self._cleanup_temp(monitor_path)
+                    monitor_path = None
+                    monitor_temp = None
+            if monitor_path:
+                ok_mon = self.audio_monitor.play(
+                    monitor_path, loop=bool(loop), temp_file=monitor_temp
+                )
+                if not ok_mon:
+                    self._cleanup_temp(monitor_temp)
+            temp_tts = None  # owned by the monitor, or already cleaned up
+        self._cleanup_temp(temp_tts)
         return True
 
     def _start_path(self, stream, rtp_port, volume, priority):
@@ -613,24 +959,32 @@ class InformaCastState:
         )
 
     def stop_broadcast(self, macs=None):
+        self.audio_monitor.stop()
+        gen = self.broadcaster.generation
         was_active, old_targets = self.broadcaster.stop(send_stop=True)
         stream = self.broadcaster.stream
         rtp_port = self.broadcaster.rtp_port
-        targets = old_targets if old_targets else self.select_speakers(macs)
-        if macs:
-            selected = set(macs)
-            extra = [sp for sp in self.select_speakers(macs) if sp not in targets]
-            targets = list(targets) + extra
+        if not was_active:
+            # A finished broadcast was already stopped automatically. Do not
+            # send another stop: the speaker ignores duplicate stops.
+            self.log("Stop broadcast: no active broadcast", "INFO")
+            return True
+        targets = list(old_targets)
         if not targets:
-            self.log("Stop broadcast: no speakers registered", "WARN")
-            return False
+            return True
+        claim = False
+        with self._stop_lock:
+            if self._last_stop_gen != gen:
+                self._last_stop_gen = gen
+                claim = True
+        if not claim:
+            self.log("Stop broadcast already sent for this broadcast", "INFO")
+            return True
         path = self._stop_path(stream, rtp_port)
         any_ok = False
         for sp in targets:
             if self.send_command(sp, path, "Stop broadcast"):
                 any_ok = True
-        if not was_active:
-            self.log("Stop broadcast sent (broadcast was not active)", "INFO")
         return any_ok
 
     def _audio_finished(self, gen):
@@ -642,22 +996,22 @@ class InformaCastState:
             rtp_port = self.broadcaster.rtp_port
 
         def worker():
+            self.audio_monitor.stop()
+            claim = False
+            with self._stop_lock:
+                if self._last_stop_gen != gen:
+                    self._last_stop_gen = gen
+                    claim = True
+            if not claim:
+                return
             path = self._stop_path(stream, rtp_port)
             for sp in targets:
                 self.send_command(sp, path, "Auto stop broadcast")
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def send_short_text(self, macs, text, scroll_speed, repetitions, priority):
-        text = (text or "").strip()
-        if not text:
-            self.log("Send banner: empty text", "WARN")
-            return False
-        targets = self.select_speakers(macs)
-        if not targets:
-            self.log("Send banner: no speakers registered", "WARN")
-            return False
-        path = (
+    def _short_text_path(self, text, scroll_speed, repetitions, priority):
+        return (
             "/broadcast?test&shortText=%s&scrollSpeed=%d&repetitions=%d"
             "&prio=%d&password=%s"
             % (
@@ -668,12 +1022,30 @@ class InformaCastState:
                 urllib.parse.quote(self.password, safe=""),
             )
         )
-        self.log("Sending text banner %r to %s" % (text, ", ".join(sp.mac for sp in targets)), "INFO")
+
+    def _send_short_text_to(self, targets, text, scroll_speed, repetitions, priority):
+        path = self._short_text_path(text, scroll_speed, repetitions, priority)
+        self.log(
+            "Sending text banner %r to %s"
+            % (text, ", ".join(sp.mac for sp in targets)),
+            "INFO",
+        )
         any_ok = False
         for sp in targets:
             if self.send_command(sp, path, "Text banner"):
                 any_ok = True
         return any_ok
+
+    def send_short_text(self, macs, text, scroll_speed, repetitions, priority):
+        text = (text or "").strip()
+        if not text:
+            self.log("Send banner: empty text", "WARN")
+            return False
+        targets = self.select_speakers(macs)
+        if not targets:
+            self.log("Send banner: no speakers registered", "WARN")
+            return False
+        return self._send_short_text_to(targets, text, scroll_speed, repetitions, priority)
 
     # -- HTTP server lifecycle -------------------------------------------
     def start_http(self):
@@ -795,6 +1167,7 @@ class InformaCastState:
         )
 
     def stop_http(self):
+        self.audio_monitor.stop()
         self.broadcaster.stop(send_stop=False)
         if self.httpd is not None:
             try:
@@ -833,8 +1206,10 @@ class InformaCastGUI:
         self._status_hold_until = 0.0
 
         root.title("OpenAtlas InformaCast Server")
-        root.geometry("1120x780")
-        root.minsize(940, 680)
+        root.geometry("1140x930+30+10")
+        root.minsize(980, 780)
+        self._voice_map = {}
+        self._voices_loaded = False
         root.configure(bg=BG)
         self._build_style()
         self._build_ui()
@@ -927,7 +1302,7 @@ class InformaCastGUI:
                         bordercolor=PANEL, arrowcolor=FG)
 
     def _card(self, parent, **kw):
-        frame = ttk.Frame(parent, style="Card.TFrame", padding=14, **kw)
+        frame = ttk.Frame(parent, style="Card.TFrame", padding=12, **kw)
         return frame
 
     def _build_ui(self):
@@ -935,7 +1310,7 @@ class InformaCastGUI:
         self.root.rowconfigure(1, weight=1)
 
         # Header ---------------------------------------------------------
-        header = ttk.Frame(self.root, style="Card.TFrame", padding=(18, 14))
+        header = ttk.Frame(self.root, style="Card.TFrame", padding=(18, 10))
         header.grid(row=0, column=0, sticky="ew", padx=14, pady=(14, 8))
         header.columnconfigure(1, weight=1)
         logo = tk.Canvas(header, width=42, height=42, bg=PANEL, highlightthickness=0)
@@ -1036,7 +1411,8 @@ class InformaCastGUI:
         right = ttk.Frame(main, style="Root.TFrame")
         right.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
         right.columnconfigure(0, weight=1)
-        right.rowconfigure(0, weight=1)
+        right.rowconfigure(0, weight=0)
+        right.rowconfigure(1, weight=1)
 
         broadcast_card = self._card(right)
         broadcast_card.grid(row=0, column=0, sticky="ew", pady=(0, 10))
@@ -1055,31 +1431,65 @@ class InformaCastGUI:
         ttk.Radiobutton(
             src_row, text="WAV file", variable=self.var_source, value="wav",
             command=self._update_source_state
+        ).pack(side="left", padx=(0, 14))
+        ttk.Radiobutton(
+            src_row, text="Text to speech", variable=self.var_source, value="tts",
+            command=self._update_source_state
         ).pack(side="left")
-        ttk.Label(src_row, text="   Frequency (Hz)", style="Muted.TLabel").pack(side="left", padx=(10, 4))
+
+        tts_row = ttk.Frame(broadcast_card, style="Card.TFrame")
+        tts_row.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(2, 0))
+        tts_row.columnconfigure(1, weight=1)
+        ttk.Label(tts_row, text="Speak text", style="Field.TLabel").grid(row=0, column=0, sticky="w")
+        self.var_tts_text = tk.StringVar(value="Attention please. This is a test announcement.")
+        self.entry_tts = ttk.Entry(tts_row, textvariable=self.var_tts_text)
+        self.entry_tts.grid(row=0, column=1, columnspan=3, sticky="ew", padx=(6, 0), pady=4)
+        ttk.Label(tts_row, text="Voice", style="Muted.TLabel").grid(row=1, column=0, sticky="w")
+        self.var_voice = tk.StringVar(value="System default")
+        self.cmb_voice = ttk.Combobox(
+            tts_row, textvariable=self.var_voice, state="readonly", width=28,
+            values=["System default"]
+        )
+        self.cmb_voice.grid(row=1, column=1, sticky="ew", padx=(6, 8), pady=(0, 4))
+        ttk.Label(tts_row, text="Rate", style="Muted.TLabel").grid(row=1, column=2, sticky="e")
+        self.var_tts_rate = tk.StringVar(value="0")
+        self.spin_tts_rate = ttk.Spinbox(
+            tts_row, from_=-10, to=10, width=4, textvariable=self.var_tts_rate
+        )
+        self.spin_tts_rate.grid(row=1, column=3, sticky="e", padx=(4, 0), pady=(0, 4))
+
+        tone_row = ttk.Frame(broadcast_card, style="Card.TFrame")
+        tone_row.grid(row=3, column=0, columnspan=4, sticky="w", pady=2)
+        ttk.Label(tone_row, text="Tone frequency (Hz)", style="Field.TLabel").pack(side="left")
         self.var_freq = tk.StringVar(value="440")
         self.spin_freq = ttk.Spinbox(
-            src_row, from_=100, to=4000, increment=10, width=5, textvariable=self.var_freq
+            tone_row, from_=100, to=4000, increment=10, width=5, textvariable=self.var_freq
         )
-        self.spin_freq.pack(side="left")
+        self.spin_freq.pack(side="left", padx=(6, 0))
+        ttk.Label(tone_row, text="100 - 8000 Hz, continuous until Stop", style="Muted.TLabel").pack(
+            side="left", padx=(10, 0)
+        )
 
-        ttk.Label(broadcast_card, text="WAV file", style="Field.TLabel").grid(
-            row=2, column=0, sticky="w", pady=4
-        )
+        wav_row = ttk.Frame(broadcast_card, style="Card.TFrame")
+        wav_row.grid(row=4, column=0, columnspan=4, sticky="ew", pady=2)
+        wav_row.columnconfigure(2, weight=1)
+        ttk.Label(wav_row, text="WAV file", style="Field.TLabel").grid(row=0, column=0, sticky="w")
         self.var_wav = tk.StringVar(value="")
-        self.entry_wav = ttk.Entry(broadcast_card, textvariable=self.var_wav)
-        self.entry_wav.grid(row=2, column=1, columnspan=2, sticky="ew", padx=(6, 6), pady=4)
+        self.entry_wav = ttk.Entry(wav_row, textvariable=self.var_wav)
+        self.entry_wav.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(6, 6), pady=2)
         self.btn_browse = ttk.Button(
-            broadcast_card, text="Browse…", style="Ghost.TButton", command=self._browse_wav
+            wav_row, text="Browse…", style="Ghost.TButton", command=self._browse_wav
         )
-        self.btn_browse.grid(row=2, column=3, sticky="e", pady=4)
+        self.btn_browse.grid(row=0, column=3, sticky="e", pady=2)
+
         loop_row = ttk.Frame(broadcast_card, style="Card.TFrame")
-        loop_row.grid(row=3, column=0, columnspan=4, sticky="w", pady=(0, 6))
-        self.var_loop = tk.BooleanVar(value=True)
-        ttk.Checkbutton(loop_row, text="Loop playback", variable=self.var_loop).pack(side="left")
+        loop_row.grid(row=5, column=0, columnspan=4, sticky="w", pady=(2, 4))
+        self.var_loop = tk.BooleanVar(value=False)
+        ttk.Checkbutton(loop_row, text="Loop WAV / TTS", variable=self.var_loop).pack(side="left")
+        ttk.Label(loop_row, text="   (tone runs until Stop)", style="Muted.TLabel").pack(side="left")
 
         grid_row = ttk.Frame(broadcast_card, style="Card.TFrame")
-        grid_row.grid(row=4, column=0, columnspan=4, sticky="ew", pady=(2, 2))
+        grid_row.grid(row=6, column=0, columnspan=4, sticky="ew", pady=(2, 2))
         grid_row.columnconfigure(1, weight=3)
         grid_row.columnconfigure(3, weight=2)
         ttk.Label(grid_row, text="Multicast group", style="Field.TLabel").grid(row=0, column=0, sticky="w")
@@ -1093,7 +1503,7 @@ class InformaCastGUI:
         ttk.Spinbox(grid_row, from_=1, to=127, width=4, textvariable=self.var_ttl).grid(row=0, column=5, sticky="e", padx=(4, 0))
 
         vol_row = ttk.Frame(broadcast_card, style="Card.TFrame")
-        vol_row.grid(row=5, column=0, columnspan=4, sticky="ew", pady=(6, 2))
+        vol_row.grid(row=7, column=0, columnspan=4, sticky="ew", pady=(4, 2))
         vol_row.columnconfigure(1, weight=1)
         ttk.Label(vol_row, text="Volume", style="Field.TLabel").grid(row=0, column=0, sticky="w")
         self.var_volume = tk.IntVar(value=DEFAULT_VOLUME)
@@ -1109,8 +1519,25 @@ class InformaCastGUI:
             row=0, column=4, sticky="e", padx=(4, 0)
         )
 
+        tb_row = ttk.Frame(broadcast_card, style="Card.TFrame")
+        tb_row.grid(row=8, column=0, columnspan=4, sticky="ew", pady=(4, 2))
+        tb_row.columnconfigure(2, weight=1)
+        self.var_banner_during = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            tb_row, text="Show text banner with audio", variable=self.var_banner_during
+        ).grid(row=0, column=0, columnspan=2, sticky="w")
+        self.var_banner_during_text = tk.StringVar(value="")
+        ttk.Entry(tb_row, textvariable=self.var_banner_during_text).grid(
+            row=0, column=2, columnspan=2, sticky="ew", padx=(8, 0), pady=2
+        )
+        ttk.Label(
+            broadcast_card,
+            text="Text + audio: tick the box and type banner text (empty = use TTS text).",
+            style="Muted.TLabel",
+        ).grid(row=9, column=0, columnspan=4, sticky="w")
+
         btn_row = ttk.Frame(broadcast_card, style="Card.TFrame")
-        btn_row.grid(row=6, column=0, columnspan=4, sticky="ew", pady=(10, 2))
+        btn_row.grid(row=10, column=0, columnspan=4, sticky="ew", pady=(10, 2))
         self.btn_start = ttk.Button(
             btn_row, text="▶  Start Broadcast", style="Accent.TButton", command=self._on_start
         )
@@ -1122,7 +1549,7 @@ class InformaCastGUI:
         self.lbl_broadcast = ttk.Label(
             broadcast_card, text="Broadcast: Idle", style="Status.TLabel"
         )
-        self.lbl_broadcast.grid(row=7, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        self.lbl_broadcast.grid(row=11, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
         banner_card = self._card(right)
         banner_card.grid(row=1, column=0, sticky="ew", pady=(0, 10))
@@ -1133,10 +1560,10 @@ class InformaCastGUI:
         ttk.Label(banner_card, text="Message", style="Field.TLabel").grid(row=1, column=0, sticky="w")
         self.var_text = tk.StringVar(value="HELLO FROM OPENATLAS")
         self.entry_text = ttk.Entry(banner_card, textvariable=self.var_text)
-        self.entry_text.grid(row=1, column=1, columnspan=4, sticky="ew", padx=(6, 0), pady=4)
+        self.entry_text.grid(row=1, column=1, columnspan=3, sticky="ew", padx=(6, 6), pady=4)
         self.entry_text.bind("<Return>", lambda *_: self._on_banner())
         opts = ttk.Frame(banner_card, style="Card.TFrame")
-        opts.grid(row=2, column=0, columnspan=5, sticky="ew", pady=(2, 2))
+        opts.grid(row=2, column=0, columnspan=5, sticky="ew", pady=(2, 0))
         ttk.Label(opts, text="Scroll speed", style="Muted.TLabel").pack(side="left")
         self.var_speed = tk.StringVar(value="5")
         ttk.Spinbox(opts, from_=0, to=10, width=4, textvariable=self.var_speed).pack(side="left", padx=(4, 12))
@@ -1149,7 +1576,7 @@ class InformaCastGUI:
         self.btn_banner = ttk.Button(
             banner_card, text="Send Test Banner", style="Accent.TButton", command=self._on_banner
         )
-        self.btn_banner.grid(row=3, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.btn_banner.grid(row=1, column=4, sticky="e", pady=4)
 
         # Log card -------------------------------------------------------
         log_card = self._card(self.root)
@@ -1166,7 +1593,7 @@ class InformaCastGUI:
         log_box.columnconfigure(0, weight=1)
         log_box.rowconfigure(0, weight=1)
         self.txt_log = tk.Text(
-            log_box, height=8, bg=PANEL_ALT, fg=FG, insertbackground=FG,
+            log_box, height=5, bg=PANEL_ALT, fg=FG, insertbackground=FG,
             relief="flat", borderwidth=0, font=("Consolas", 9), wrap="word",
             padx=8, pady=6, state="disabled"
         )
@@ -1192,14 +1619,52 @@ class InformaCastGUI:
         self.lbl_pw.grid(row=0, column=1, sticky="e")
 
         self._update_source_state()
+        self._load_voices_async()
 
     # -- UI events -------------------------------------------------------
+    def _load_voices_async(self):
+        def worker():
+            voices = list_tts_voices()
+            if self._closing:
+                return
+            try:
+                self.root.after(0, lambda: self._set_voices(voices))
+            except Exception:
+                pass
+        threading.Thread(target=worker, name="tts-voices", daemon=True).start()
+
+    def _set_voices(self, voices):
+        if self._closing:
+            return
+        self._voices_loaded = True
+        self._voice_map = {"System default": ""}
+        values = ["System default"]
+        for v in voices or []:
+            label = "%s (%s)" % (v["name"], v["culture"]) if v.get("culture") else v["name"]
+            self._voice_map[label] = v["name"]
+            values.append(label)
+        self.cmb_voice.configure(values=values)
+        if self.var_voice.get() not in self._voice_map:
+            self.var_voice.set("System default")
+        self.state.log(
+            "Text to speech voices: %s" % (", ".join(values[1:]) or "none found, using system default"),
+            "INFO",
+        )
+
+    def _selected_voice(self):
+        return self._voice_map.get(self.var_voice.get(), "")
+
     def _update_source_state(self):
-        wav = self.var_source.get() == "wav"
-        state = "normal" if wav else "disabled"
-        self.entry_wav.configure(state=state)
-        self.btn_browse.configure(state=state)
-        self.spin_freq.configure(state="disabled" if wav else "normal")
+        source = self.var_source.get()
+        tone = source == "tone"
+        wav = source == "wav"
+        tts = source == "tts"
+        self.entry_wav.configure(state="normal" if wav else "disabled")
+        self.btn_browse.configure(state="normal" if wav else "disabled")
+        self.spin_freq.configure(state="normal" if tone else "disabled")
+        self.entry_tts.configure(state="normal" if tts else "disabled")
+        self.cmb_voice.configure(state="readonly" if tts else "disabled")
+        self.spin_tts_rate.configure(state="normal" if tts else "disabled")
 
     def _browse_wav(self):
         path = filedialog.askopenfilename(
@@ -1260,13 +1725,26 @@ class InformaCastGUI:
             priority = self._parse_int(self.var_priority, "Priority", 1, 10)
             source = self.var_source.get()
             wav_path = self.var_wav.get().strip()
+            tts_text = self.var_tts_text.get().strip()
+            tts_rate = self._parse_int(self.var_tts_rate, "Speech rate", -10, 10)
             if source == "wav" and not wav_path:
                 raise ValueError("Choose a WAV file first")
+            if source == "tts" and not tts_text:
+                raise ValueError("Enter text to speak first")
+            banner_enabled = bool(self.var_banner_during.get())
+            banner_text = self.var_banner_during_text.get().strip()
+            banner_speed = self._parse_int(self.var_speed, "Scroll speed", 0, 10)
+            banner_reps = self._parse_int(self.var_reps, "Repetitions", 1, 99)
         except ValueError as exc:
             self.state.log("Start broadcast: %s" % exc, "ERROR")
             self._set_status(str(exc), RED, hold=4.0)
             return
         macs = self._selected_macs()
+        self._set_status(
+            "Synthesizing speech..." if source == "tts" else "Starting broadcast...",
+            ACCENT,
+        )
+        self.root.update_idletasks()
         ok = self.state.start_broadcast(
             macs,
             source,
@@ -1278,9 +1756,17 @@ class InformaCastGUI:
             priority,
             ttl,
             bool(self.var_loop.get()),
+            tts_text=tts_text,
+            tts_voice=self._selected_voice(),
+            tts_rate=tts_rate,
+            banner_enabled=banner_enabled,
+            banner_text=banner_text,
+            banner_speed=banner_speed,
+            banner_reps=banner_reps,
         )
         if ok:
-            self._set_status("Broadcast started", GREEN, hold=3.0)
+            extra = " (text + audio)" if banner_enabled else ""
+            self._set_status("Broadcast started" + extra, GREEN, hold=3.0)
         else:
             self._set_status("Broadcast failed - check the activity log", RED, hold=4.0)
 
@@ -1371,8 +1857,9 @@ class InformaCastGUI:
 
         # Broadcast status
         if active:
+            extra = " · PC audio monitor" if snap["broadcast"].get("monitor") else ""
             self.lbl_broadcast.configure(
-                text="● %s" % snap["broadcast"]["status"], foreground=GREEN
+                text="● %s%s" % (snap["broadcast"]["status"], extra), foreground=GREEN
             )
         else:
             self.lbl_broadcast.configure(text="Broadcast: Idle", foreground=MUTED)

@@ -1,8 +1,17 @@
-/* Emulate the IPX /dev/sharedmem device with a file in /dev/shm.
+/* Emulate the IPX /dev/sharedmem device with a file in /dev/shm, and stub the
+ * RTP playback calls that need the real DSP/sound hardware.
  * Load with LD_PRELOAD for IPSpeaker. */
 typedef unsigned int u32;
 
 extern long syscall(long number, ...);
+
+/* The emulated speaker has no DSP sound device and QEMU user networking does
+ * not carry multicast RTP.  Override only the playback start/stop calls so the
+ * firmware accepts InformaCast broadcast commands; the real libwrtp still
+ * initializes the audio/RTP library at startup.  The server plays the
+ * emulator audio monitor on the host. */
+int wiStart_RTP_Playback_Stream(void) { return 1; }
+int wiStop_RTP_Playback_Stream(void) { return 1; }
 
 static int same_path(const char *a, const char *b)
 {
