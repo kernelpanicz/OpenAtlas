@@ -40,7 +40,6 @@ Git Bash - https://git-scm.com/install/windows
    ```
 3. Run the emulator (Git Bash)
    ```sh
-   # hold time is in seconds until it quits
    bash emulator/run.sh
    ```
 4. Configure things in the WebUI (https://127.0.0.1:8080)
