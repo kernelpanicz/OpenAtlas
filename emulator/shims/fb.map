@@ -1,0 +1,10 @@
+{
+  global:
+    open;
+    open64;
+    close;
+    ioctl;
+    mmap;
+  local:
+    *;
+};

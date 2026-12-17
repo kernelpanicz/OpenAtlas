@@ -1,0 +1,455 @@
+{
+  "AudioPriorities": {
+    "audiopriorities": []
+  },
+  "CallManager": {
+    "ActivateRelay": false,
+    "AutoAnswer": true,
+    "BeepOnCall": false,
+    "ConnectTimer": 0,
+    "DisableRportDiscovery": false,
+    "DisplayCallerInfo": false,
+    "Enable": false,
+    "Expires": 0,
+    "FlasherColor": "white",
+    "FlasherPulseDuration": 5,
+    "LocalSIPPort": 0,
+    "LogLevel": 3,
+    "MicVolume": 100,
+    "MinimumSEValue": 0,
+    "NightRingAudioFile": 0,
+    "NightRingEnable": false,
+    "NightRingEngageRelay": false,
+    "OutboundProxyAddress": "203.0.113.0",
+    "OutboundProxyPort": 0,
+    "Priority": 0,
+    "RebootOnRegistrationFailure": false,
+    "RegisterWithSIPServer": false,
+    "RelayDuration": 5,
+    "RemoteSIPPort": 0,
+    "ResponseRetryTime": 0,
+    "RingVolume": 30,
+    "SIPProtocolTCP": false,
+    "Servers": [
+      {
+        "Address": "203.0.113.0",
+        "AuthID": "6001",
+        "AuthPassword": "nogo",
+        "DigestRealm": "",
+        "RegistrarEnable": false,
+        "RegistrarID": "",
+        "SpeakerCallingName": "IPX Speaker",
+        "UserID": "6001"
+      },
+      {
+        "Address": "203.0.113.0",
+        "AuthID": "6001",
+        "AuthPassword": "nogo",
+        "DigestRealm": "",
+        "RegistrarEnable": false,
+        "RegistrarID": "",
+        "SpeakerCallingName": "IPX Speaker",
+        "UserID": "6001"
+      },
+      {
+        "Address": "203.0.113.0",
+        "AuthID": "6001",
+        "AuthPassword": "nogo",
+        "DigestRealm": "",
+        "RegistrarEnable": false,
+        "RegistrarID": "",
+        "SpeakerCallingName": "IPX Speaker",
+        "UserID": "6001"
+      },
+      {
+        "Address": "203.0.113.0",
+        "AuthID": "6001",
+        "AuthPassword": "nogo",
+        "DigestRealm": "",
+        "RegistrarEnable": false,
+        "RegistrarID": "",
+        "SpeakerCallingName": "IPX Speaker",
+        "UserID": "6001"
+      }
+    ],
+    "SpeakerVolume": 15,
+    "TryingTimer": 0,
+    "UnregisterOnBoot": false,
+    "UseCiscoSRST": false
+  },
+  "Device": {
+    "ApplicationVersion": "v1.8.2",
+    "BacklightDynamicAdjust": 10,
+    "BacklightLevelPowerSave": 40,
+    "CurrentTime": "",
+    "Description": "AtlasIED IPX",
+    "DiscoveryMulticastAddress": "239.192.1.7",
+    "DiscoveryPort": 8020,
+    "DisplayCount": 0,
+    "DisplayType": "LCD",
+    "DualSpeakerVolumePowerSave": 40,
+    "EnableDiscoveryMessage": true,
+    "EnableHeartbeatMessage": true,
+    "EnableLineOutWithMainOut": true,
+    "EnableLocalAudioPrompts": true,
+    "EnableLoopback": false,
+    "EnableRegistrationDroppedPrompt": true,
+    "FlasherPulsationSpeed": 3,
+    "ForcePOEPlus": false,
+    "Gains": [
+      {
+        "ID": 0,
+        "Level": 70
+      },
+      {
+        "ID": 1,
+        "Level": 70
+      },
+      {
+        "ID": 2,
+        "Level": 70
+      },
+      {
+        "ID": 3,
+        "Level": 70
+      },
+      {
+        "ID": 4,
+        "Level": 15
+      },
+      {
+        "ID": 5,
+        "Level": 70
+      },
+      {
+        "ID": 6,
+        "Level": 70
+      },
+      {
+        "ID": 7,
+        "Level": 70
+      },
+      {
+        "ID": 8,
+        "Level": 70
+      },
+      {
+        "ID": 9,
+        "Level": 100
+      },
+      {
+        "ID": 10,
+        "Level": 30
+      },
+      {
+        "ID": 11,
+        "Level": 70
+      },
+      {
+        "ID": 12,
+        "Level": 70
+      }
+    ],
+    "HeartbeatAddress": "239.192.1.7",
+    "HeartbeatIntervalInSeconds": 120,
+    "HeartbeatPort": 8020,
+    "IgnoreDisabledServices": true,
+    "LogLevel": 3,
+    "LoopbackMode": 0,
+    "MicType": "Mic",
+    "Model": "IP-INVALID",
+    "PCBSerial": "",
+    "ProductSerial": "",
+    "RebootOnRegistrationFailure": false,
+    "RebootTime": "",
+    "SingleSpeakerVolumePowerSave": 75,
+    "SpeakerType": "8 inch",
+    "StrobeType": "RGB",
+    "TestDate": "",
+    "WorkOrder": ""
+  },
+  "Display": {
+    "BackgroundColor": "0,0,0,255",
+    "BacklightLevel": 40,
+    "DateLocale": 1,
+    "DisplayDuration": 20,
+    "DisplayScrollDirection": 1,
+    "DisplaySpeed": 3,
+    "DisplayType": 0,
+    "ForegroundColor": "255,255,255,255",
+    "ShowDate": true,
+    "ShowSeconds": true,
+    "Use24HourTime": true
+  },
+  "IED24": {
+    "DeviceID": 0,
+    "Enable": true,
+    "IPv4MulticastAddress": 0,
+    "LCDColorByPriority": [],
+    "PermanentRoutes": [],
+    "Priority": 0,
+    "ServerHasInitialized": false
+  },
+  "InformaCast": {
+    "ActivateLogicOutput": false,
+    "BlueFlasherPriority": 0,
+    "Enable": true,
+    "GreenFlasherPriority": 0,
+    "Informacastbackgroundmusicaddress": "",
+    "Informacastbackgroundmusicformat": "",
+    "Informacastbackgroundmusicport": 0,
+    "Informacastbackgroundmusicvolume": 0,
+    "InformacasteventserverURL": "",
+    "Informacastkeepaliveperiod": 2,
+    "Informacastloggeraddress": "",
+    "Informacastloggerport": 0,
+    "Informacastmicrophonegain": 0,
+    "Informacastregistrationinterval": 300,
+    "Informacaststaticserver2URL": "",
+    "Informacaststaticserver3URL": "",
+    "Informacaststaticserver4URL": "",
+    "Informacaststaticserver5URL": "",
+    "InformacaststaticserverURL": "",
+    "Informacaststreamtimetolive": 16,
+    "Informacaststreamtrafficclass": 40,
+    "LCDColorByPriority": [],
+    "LogicOutputPriority": 0,
+    "OverrideSIPVolume": false,
+    "Priority": 0,
+    "RTPFastJoin": false,
+    "RTPFastJoincommandresponsedelay": 0,
+    "RTPReceiveEndAddress": "",
+    "RTPReceiveStartAddress": "",
+    "RedFlasherPriority": 0
+  },
+  "LineInRouting": {
+    "codec": 0,
+    "description": "",
+    "ipAddress": "",
+    "mode": -1,
+    "port": 0,
+    "volume": 50
+  },
+  "Multicast": {
+    "Enable": false,
+    "Groups": [
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      },
+      {
+        "Address": "",
+        "Beep": false,
+        "Channel": 0,
+        "Codec": 2,
+        "Name": "",
+        "Port": 0,
+        "Priority": 0,
+        "Relay": false
+      }
+    ]
+  },
+  "Network": {
+    "DHCPTimeout": 30,
+    "FallbackStaticIPAddress": "10.10.10.10",
+    "FallbackStaticIPEnable": true,
+    "FallbackStaticIPNetmask": "255.0.0.0",
+    "FallbackStaticIPTimeoutInSeconds": 30,
+    "HTTPServerPort": 8080,
+    "Hostname": "(none)",
+    "IPAddressingMode": "DHCP",
+    "IPv4Address": "10.0.2.15",
+    "IPv4DNSServer1": "10.0.2.3",
+    "IPv4DNSServer2": "",
+    "IPv4DefaultGateway": "10.0.2.2",
+    "IPv4Enabled": true,
+    "IPv4SubnetMask": "255.255.255.0",
+    "UseSRTP": false,
+    "VLANId": 1,
+    "VLANPriority": 0,
+    "VLANTagged": false
+  },
+  "PacketCapture": {
+    "Duration": 0,
+    "Enable": false,
+    "FileName": ""
+  },
+  "Provisioning": {
+    "AutoprovisionTime": "",
+    "AutoprovisionWhenIdle": false,
+    "Autoupdate": 3,
+    "Enable": true,
+    "Filename": "",
+    "FirmwareServerAddress": "",
+    "Server": "",
+    "UseTFTP": true
+  },
+  "RTP": {
+    "Port": 0
+  },
+  "Relay": {
+    "ActivateRelayDTMFCode": false,
+    "ActivateRelayDuringNightRing": false,
+    "ActivateRelayWhileCallActive": false,
+    "DTMFActivationDuration": 10,
+    "PlayToneDuringDTMFActivation": false,
+    "RelayDTMFCode": 0
+  },
+  "RemoteLogging": {
+    "Enable": false,
+    "ServerAddress": "",
+    "ServerPort": 514
+  },
+  "SAAnnounce": {
+    "BlueFlasherPriority": 0,
+    "Enable": true,
+    "EnablePriorityStrobing": false,
+    "GreenFlasherPriority": 0,
+    "LCDColorByPriority": [],
+    "NotifierAddress": "",
+    "Priority": 0,
+    "RedFlasherPriority": 0,
+    "RelayPriorityThreshold": 0,
+    "ServerPort": 8082,
+    "VolumeOffset": 0
+  },
+  "Security": {
+    "HTTPSEnable": true,
+    "KeyAuthenticationEnable": true,
+    "Password": {
+      "encrypted": true,
+      "value": "$1$/rj6fs/E$zsVws2sJi0MTyWJ3cOVZE."
+    },
+    "UserName": "admin"
+  },
+  "Sensors": {
+    "SensorActivationDelay": 0,
+    "Sensors": [
+      {
+        "ActivateRelay": false,
+        "AudioFile": 6,
+        "DialOutExtension": "0",
+        "DialOutID": "",
+        "LevelTrigger": false,
+        "MakeCallToExtension": false,
+        "PlayLocalAudio": false,
+        "RelayPulseDuration": 500,
+        "RepeatSensorMessage": 0,
+        "TriggerType": 1
+      },
+      {
+        "ActivateRelay": false,
+        "AudioFile": 7,
+        "DialOutExtension": "0",
+        "DialOutID": "",
+        "LevelTrigger": false,
+        "MakeCallToExtension": false,
+        "PlayLocalAudio": false,
+        "RelayPulseDuration": 500,
+        "RepeatSensorMessage": 0,
+        "TriggerType": 1
+      }
+    ]
+  },
+  "Time": {
+    "Location": "Greenwich",
+    "NTPServer": "",
+    "NTPServerUpdatePeriod": 180,
+    "PeriodicallySyncWithNTPServer": false,
+    "PosixTimezone": "GMT0",
+    "UseNTPOnBoot": false
+  },
+  "Version": {
+    "AppVersion": "1.0.0",
+    "LoadedVersion": ""
+  },
+  "priority_assets": {
+    "priority_assets": []
+  }
+}

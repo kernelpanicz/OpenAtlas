@@ -1,0 +1,146 @@
+#!/bin/busybox sh
+# CGI helper for the device web UI Wi-Fi card.
+# GET  /cgi-bin/wifi?action=status
+# GET  /cgi-bin/wifi?action=scan
+# POST /cgi-bin/wifi  (action=save, ssid=..., password=..., country=...)
+
+BB=/bin/busybox
+WF=/AtlasIED/wifi.conf
+IFACE=wlan0
+CTRL=/run/wpa_supplicant
+
+json_escape() {
+  printf '%s' "$1" | $BB tr -d '\r\n' | $BB sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+urldecode() {
+  local s="$1"
+  s=$(printf '%s' "$s" | $BB sed 's/+/ /g; s/%/\\x/g')
+  $BB printf '%b' "$s"
+}
+
+saved_ssid() {
+  if [ -f "$WF" ]; then
+    $BB sed -n 's/^[[:space:]]*ssid="\(.*\)"[[:space:]]*$/\1/p' "$WF" | $BB head -n 1
+  fi
+}
+
+wpa_status() {
+  if [ -x /sbin/wpa_cli ]; then
+    /sbin/wpa_cli -p "$CTRL" -i "$IFACE" status 2>/dev/null
+  fi
+}
+
+out_header() {
+  printf 'Content-Type: application/json\r\n'
+  printf 'Cache-Control: no-store\r\n\r\n'
+}
+
+method="${REQUEST_METHOD:-GET}"
+query="${QUERY_STRING:-}"
+body=""
+if [ "$method" = "POST" ]; then
+  len="${CONTENT_LENGTH:-0}"
+  if [ "$len" -gt 0 ] 2>/dev/null; then
+    body=$($BB dd bs=1 count="$len" 2>/dev/null)
+  fi
+fi
+
+action=$(printf '%s' "$query" | $BB sed -n 's/.*action=\([^&]*\).*/\1/p')
+[ -n "$action" ] || action="status"
+
+case "$action" in
+  status)
+    ssid=$(saved_ssid)
+    if [ "$ssid" = "YOUR_WIFI_NAME" ]; then ssid=""; fi
+    st=$(wpa_status)
+    state="unavailable"
+    live_ssid=""
+    if [ -n "$st" ]; then
+      state=$(printf '%s\n' "$st" | $BB sed -n 's/^wpa_state=//p' | $BB head -n 1)
+      live_ssid=$(printf '%s\n' "$st" | $BB sed -n 's/^ssid=//p' | $BB head -n 1)
+    fi
+    if [ -n "$live_ssid" ]; then ssid="$live_ssid"; fi
+    ip=$($BB ifconfig "$IFACE" 2>/dev/null | $BB sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p' | $BB head -n 1)
+    if [ -z "$ip" ]; then
+      ip=$($BB ifconfig "$IFACE" 2>/dev/null | $BB sed -n 's/.*inet \([0-9.]*\).*/\1/p' | $BB head -n 1)
+    fi
+    [ -n "$ip" ] || ip=""
+    out_header
+    printf '{"ok":true,"configured":%s,"ssid":"%s","state":"%s","ip":"%s","pi":%s}\n' \
+      "$([ -n "$ssid" ] && echo true || echo false)" \
+      "$(json_escape "$ssid")" "$(json_escape "$state")" "$(json_escape "$ip")" \
+      "$([ -x /usr/bin/pi-wifi ] && echo true || echo false)"
+    ;;
+
+  scan)
+    networks=""
+    if [ -x /sbin/wpa_cli ]; then
+      /sbin/wpa_cli -p "$CTRL" -i "$IFACE" scan >/dev/null 2>&1
+      $BB sleep 3
+      networks=$(/sbin/wpa_cli -p "$CTRL" -i "$IFACE" scan_results 2>/dev/null | $BB tail -n +2)
+    fi
+    out_header
+    printf '{"ok":true,"networks":['
+    if [ -n "$networks" ]; then
+      first=1
+      printf '%s\n' "$networks" | while IFS= read -r line; do
+        ssid=$(printf '%s' "$line" | $BB cut -f5-)
+        sig=$(printf '%s' "$line" | $BB cut -f3)
+        [ -n "$ssid" ] || continue
+        if [ "$first" = "1" ]; then first=0; else printf ','; fi
+        printf '{"ssid":"%s","signal":"%s"}' "$(json_escape "$ssid")" "$(json_escape "$sig")"
+      done
+    fi
+    printf ']}\n'
+    ;;
+
+  save)
+    ssid=$(urldecode "$(printf '%s' "$body" | $BB tr '&' '\n' | $BB sed -n 's/^ssid=//p' | $BB head -n 1)" | $BB tr -d '\r\n')
+    pass=$(urldecode "$(printf '%s' "$body" | $BB tr '&' '\n' | $BB sed -n 's/^password=//p' | $BB head -n 1)" | $BB tr -d '\r\n')
+    country=$(urldecode "$(printf '%s' "$body" | $BB tr '&' '\n' | $BB sed -n 's/^country=//p' | $BB head -n 1)" | $BB tr -d '\r\n')
+    if [ -z "$ssid" ]; then
+      out_header
+      printf '{"ok":false,"message":"SSID is required."}\n'
+      exit 0
+    fi
+    case "$country" in
+      [A-Z][A-Z]) ;;
+      *) country="US" ;;
+    esac
+    ssid_esc=$(printf '%s' "$ssid" | $BB sed 's/\\/\\\\/g; s/"/\\"/g')
+    pass_esc=$(printf '%s' "$pass" | $BB sed 's/\\/\\\\/g; s/"/\\"/g')
+    {
+      printf 'ctrl_interface=%s\n' "$CTRL"
+      printf 'update_config=1\n'
+      printf 'country=%s\n\n' "$country"
+      printf 'network={\n'
+      printf '    ssid="%s"\n' "$ssid_esc"
+      if [ -n "$pass" ]; then
+        printf '    psk="%s"\n' "$pass_esc"
+        printf '    key_mgmt=WPA-PSK\n'
+      else
+        printf '    key_mgmt=NONE\n'
+      fi
+      printf '}\n'
+    } > /tmp/wifi.conf.new
+    $BB mv /tmp/wifi.conf.new "$WF"
+    if $BB grep -q ' /boot vfat ' /proc/mounts 2>/dev/null; then
+      $BB cp "$WF" /boot/wpa_supplicant.conf 2>/dev/null
+      $BB sync
+    fi
+    if [ -x /usr/bin/pi-wifi ]; then
+      /usr/bin/pi-wifi restart > /tmp/wifi.log 2>&1 &
+      msg="Saved. Connecting to Wi-Fi..."
+    else
+      msg="Saved. Wi-Fi is only available on the Pi image."
+    fi
+    out_header
+    printf '{"ok":true,"message":"%s"}\n' "$msg"
+    ;;
+
+  *)
+    out_header
+    printf '{"ok":false,"message":"Unknown action."}\n'
+    ;;
+esac

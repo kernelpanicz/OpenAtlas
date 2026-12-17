@@ -1,0 +1,27 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Runtime logs and local test files
+/emulator/last-run.log
+/emulator/lcd-screenshot.png
+/emu_tmp_test/
+/.freebuff/
+
+# Raspberry Pi build is kept outside this repository
+/emulator/pi/
+/emulator/build_pi.py
+/emulator/shims/fb_pi.c
+/emulator/shims/pi_*.c
+
+# Local AtlasIED firmware release files
+/Filesystem.tgz
+/IPSpeaker.sha2
+/IPX Firmware Release Notes.pdf
+/package_manifest.xml
+/AtlasIED/
+/boot/
+/etc/
+/lib/
+/mnt/
+/usr/

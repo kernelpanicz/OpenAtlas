@@ -1,0 +1,9 @@
+# Keep text files LF so Git Bash scripts work after checkout on Windows.
+* text=auto eol=lf
+*.ps1 text eol=lf
+
+# Keep binary files unchanged.
+*.png binary
+*.so binary
+*.so.* binary
+emulator/libs/fbsend binary
