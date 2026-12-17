@@ -209,7 +209,7 @@
     "Informacaststaticserver3URL": "",
     "Informacaststaticserver4URL": "",
     "Informacaststaticserver5URL": "",
-    "InformacaststaticserverURL": "",
+    "InformacaststaticserverURL": "http://10.0.2.2:8081",
     "Informacaststreamtimetolive": 16,
     "Informacaststreamtrafficclass": 40,
     "LCDColorByPriority": [],

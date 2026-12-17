@@ -12,6 +12,7 @@
 #   IPX_VNC_PORT    host port forwarded to guest VNC 5900 (default 5900)
 #   IPX_API_PORT    host port forwarded to guest web API 7436 (default 7436)
 #   IPX_UPDATER_PORT host port forwarded to guest updater 1764 (default 1764)
+#   IPX_SPEAKER_PORT host port forwarded to guest speaker control 8080 (default 8088)
 #   IPX_AUDIO_PORT  host TCP port for the guest audio output (default 1777)
 #   IPX_VIEWER_PORT host TCP port for the display viewer (default 1779)
 #   IPX_EMU_VIEWER  set to 0 to not start the display viewer (default 1)
@@ -25,6 +26,7 @@ HTTP_PORT="${IPX_HTTP_PORT:-8080}"
 VNC_PORT="${IPX_VNC_PORT:-5900}"
 API_PORT="${IPX_API_PORT:-7436}"
 UPDATER_PORT="${IPX_UPDATER_PORT:-1764}"
+SPEAKER_PORT="${IPX_SPEAKER_PORT:-8088}"
 AUDIO_PORT="${IPX_AUDIO_PORT:-1777}"
 VIEWER_PORT="${IPX_VIEWER_PORT:-1779}"
 export IPX_AUDIO_PORT="$AUDIO_PORT"
@@ -262,12 +264,12 @@ trap 'stop_qemu' INT TERM
 trap cleanup EXIT
 
 rm -f "$LOG"
-echo "booting QEMU (ARM versatilepb, user networking, HTTP: http://127.0.0.1:$HTTP_PORT/, display viewer: 127.0.0.1:$VIEWER_PORT, API: 127.0.0.1:$API_PORT, updater: 127.0.0.1:$UPDATER_PORT)..."
+echo "booting QEMU (ARM versatilepb, user networking, HTTP: http://127.0.0.1:$HTTP_PORT/, display viewer: 127.0.0.1:$VIEWER_PORT, API: 127.0.0.1:$API_PORT, updater: 127.0.0.1:$UPDATER_PORT, speaker control: 127.0.0.1:$SPEAKER_PORT)..."
 echo "QEMU keeps running. Press Ctrl+C to stop."
 (
   cd "$WORK"
   ./qemu/qemu-system-arm.exe -M versatilepb -cpu arm926 -m 256 -nographic \
-    -nic "user,model=smc91c111,hostfwd=tcp:127.0.0.1:${HTTP_PORT}-:80,hostfwd=tcp:127.0.0.1:${VNC_PORT}-:5900,hostfwd=tcp:127.0.0.1:${API_PORT}-:7436,hostfwd=tcp:127.0.0.1:${UPDATER_PORT}-:1764" \
+    -nic "user,model=smc91c111,hostfwd=tcp:127.0.0.1:${HTTP_PORT}-:80,hostfwd=tcp:127.0.0.1:${VNC_PORT}-:5900,hostfwd=tcp:127.0.0.1:${API_PORT}-:7436,hostfwd=tcp:127.0.0.1:${UPDATER_PORT}-:1764,hostfwd=tcp:127.0.0.1:${SPEAKER_PORT}-:8080" \
     -kernel "$(cygpath -w "$WORK/vmlinuz")" \
     -initrd "$(cygpath -w "$WORK/initramfs.cpio.gz")" \
     -append "console=ttyAMA0 rdinit=/init panic=1" -no-reboot

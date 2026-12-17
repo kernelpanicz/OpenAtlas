@@ -79,7 +79,36 @@ The emulator injects extra cards into the stock IPX Angular pages. The device We
 
 The startup banner scrolls at a 50 fps target. The emulated CPU saturates at 60 fps under QEMU TCG.
 
-Default ports: WebUI `8080`, API `7436`, updater `1764`, audio `1777`, display viewer `1779`, and optional VNC `5900`. Set `IPX_HTTP_PORT`, `IPX_API_PORT`, `IPX_UPDATER_PORT`, `IPX_AUDIO_PORT`, `IPX_VIEWER_PORT`, or `IPX_VNC_PORT` to change a port. Set `IPX_EMU_WORK` to change the cache folder. Set `IPX_EMU_VIEWER=0` to skip the viewer window, or `IPX_EMU_VNC=1` to start the slower VNC server.
+Default ports: WebUI `8080`, API `7436`, updater `1764`, speaker control `8088`, audio `1777`, display viewer `1779`, and optional VNC `5900`. Set `IPX_HTTP_PORT`, `IPX_API_PORT`, `IPX_UPDATER_PORT`, `IPX_SPEAKER_PORT`, `IPX_AUDIO_PORT`, `IPX_VIEWER_PORT`, or `IPX_VNC_PORT` to change a port. Set `IPX_EMU_WORK` to change the cache folder. Set `IPX_EMU_VIEWER=0` to skip the viewer window, or `IPX_EMU_VNC=1` to start the slower VNC server.
+
+### InformaCast Server (Python GUI)
+
+`emulator/informacast_server.py` is a small InformaCast server with a custom tkinter GUI. It handles IPX speaker registration, speaker config files, heartbeat passwords, text banners, and G.711 u-law RTP multicast audio.
+
+1. Start the server in a Git Bash window:
+   ```sh
+   python emulator/informacast_server.py
+   ```
+
+   The GUI opens on `127.0.0.1:8081` (`--port` changes the port, `--headless` runs without the GUI).
+
+2. Start the emulator in a second Git Bash window:
+   ```sh
+   bash emulator/run.sh
+   ```
+
+   The emulator config already points InformaCast at `http://10.0.2.2:8081`. After the boot banner (about 20 to 30 seconds), the emulated speaker registers and appears in the **Speaker Registry** list.
+
+   If the emulator was already running before the server started, restart the emulator so it registers. You can also check **Services -> InformaCast** in the WebUI: InformaCast must be enabled and the static server URL must be `http://10.0.2.2:8081`.
+
+3. Use the GUI:
+   - **Start Broadcast** sends a test tone (100-8000 Hz) or a WAV file to selected speakers, or to all registered speakers when none are selected. **Stop Broadcast** ends the stream.
+   - **Send Test Banner** scrolls short text on the IPX LCD.
+   - Multicast group, RTP port, volume, priority, TTL, and loop are configurable. Default stream is `239.0.1.2:20502`.
+
+For real IPX hardware, run the server with `--bind 0.0.0.0 --port 8081` and set the speaker's InformaCast static server URL to `http://<PC-IP>:8081`. The server sends commands to the speaker IP and registered control port (8080) automatically. For the emulator it uses `127.0.0.1:8088`, which `emulator/run.sh` forwards to the guest speaker control port.
+
+Note: in the emulator, registration and banner text work end to end. The emulated RTP audio stack cannot join the multicast session, so the speaker rejects the broadcast start command with `Failed to Join multicast session`; audio playback needs a real IPX device.
 
 ### Play an MP3 Announcement (Optional)
 
