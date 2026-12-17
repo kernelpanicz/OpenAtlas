@@ -2,7 +2,8 @@
 """Show the IPX LCD framebuffer in a host window.
 
 The guest fbsend program connects to this viewer and sends changed rows of the
-1920x480 16bpp Xvfb screen.  This is much faster than the guest x11vnc server.
+1920x480 16bpp Xvfb screen, plus scroll-shift frames for the startup banner.
+This is much faster than the guest x11vnc server.
 """
 import argparse
 import os
@@ -18,12 +19,18 @@ W, H, BPP = 1920, 480, 16
 ROW_BYTES = W * BPP // 8
 FRAME_BYTES = ROW_BYTES * H
 
+MSG_END = 0xFFFF
+MSG_HEARTBEAT = 0xFFFE
+MSG_SHIFT = 0xFFFD
+MSG_RECT = 0xFFFC
+
 
 class Viewer:
     def __init__(self, port, snapshot=""):
         self.port = port
         self.snapshot = snapshot
         self.last_snapshot = 0.0
+        self.snapshot_event = threading.Event()
         self.frame = bytearray(FRAME_BYTES)
         self.lock = threading.Lock()
         self.dirty = threading.Event()
@@ -59,7 +66,11 @@ class Viewer:
 
         self.thread = threading.Thread(target=self.reader, daemon=True)
         self.thread.start()
-        self.root.after(33, self.update)
+        if self.snapshot:
+            self.snapshot_thread = threading.Thread(
+                target=self.snapshot_loop, daemon=True)
+            self.snapshot_thread.start()
+        self.root.after(16, self.update)
 
     def reader(self):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -100,13 +111,16 @@ class Viewer:
         return bytes(buf)
 
     @classmethod
-    def decode_row(cls, conn):
+    def decode_row(cls, conn, width=W):
+        raw_len = width * 2
         sz = struct.unpack("<H", cls.recv_exact(conn, 2))[0]
         if sz & 0x8000:
             n = sz & 0x7FFF
-            if n != ROW_BYTES:
-                raise ValueError("bad raw row length %d" % n)
+            if n != raw_len:
+                raise ValueError("bad raw row length %d for width %d" % (n, width))
             return cls.recv_exact(conn, n)
+        if sz == 0 or sz % 4:
+            raise ValueError("bad compressed row size %d" % sz)
         comp = cls.recv_exact(conn, sz)
         parts = []
         total = 0
@@ -115,10 +129,10 @@ class Viewer:
             if cnt == 0:
                 raise ValueError("zero run")
             total += cnt
-            if total > W:
+            if total > width:
                 raise ValueError("row too long")
             parts.append(comp[o + 2:o + 4] * cnt)
-        if total != W:
+        if total != width:
             raise ValueError("bad row pixels %d" % total)
         return b"".join(parts)
 
@@ -126,39 +140,86 @@ class Viewer:
         magic, w, h, bpp = struct.unpack("<4sHHH", self.recv_exact(conn, 10))
         if magic != b"IPXC" or w != W or h != H or bpp != BPP:
             raise ValueError("bad header %r %dx%d %dbpp" % (magic, w, h, bpp))
+        pending = []
         while not self.stop.is_set():
             start, count = struct.unpack("<HH", self.recv_exact(conn, 4))
-            if start == 0xFFFF and count == 0:
+            if start == MSG_END and count == 0:
+                if pending:
+                    with self.lock:
+                        for op in pending:
+                            kind = op[0]
+                            if kind == "shift":
+                                dx = op[1]
+                                shift_bytes = dx * 2
+                                keep = ROW_BYTES - shift_bytes
+                                zeros = bytes(shift_bytes)
+                                for y in range(H):
+                                    off = y * ROW_BYTES
+                                    self.frame[off:off + keep] = \
+                                        self.frame[off + shift_bytes:off + ROW_BYTES]
+                                    self.frame[off + keep:off + ROW_BYTES] = zeros
+                            elif kind == "rect":
+                                _, y0, nrows, x, width, rows = op
+                                wb = width * 2
+                                off = y0 * ROW_BYTES + x * 2
+                                for data in rows:
+                                    self.frame[off:off + wb] = data
+                                    off += ROW_BYTES
+                            else:
+                                _, start_row, rows = op
+                                off = start_row * ROW_BYTES
+                                for data in rows:
+                                    self.frame[off:off + ROW_BYTES] = data
+                                    off += ROW_BYTES
+                    pending.clear()
                 self.has_frame = True
                 self.dirty.set()
-                self.save_snapshot()
+                if self.snapshot:
+                    self.snapshot_event.set()
                 continue
-            if start == 0xFFFE and count == 0:
+            if start == MSG_HEARTBEAT and count == 0:
+                continue
+            if start == MSG_SHIFT:
+                if count == 0 or count >= W:
+                    raise ValueError("bad shift %d" % count)
+                pending.append(("shift", count))
+                continue
+            if start == MSG_RECT:
+                if count == 0 or count > H:
+                    raise ValueError("bad rect rows %d" % count)
+                x, y0, width = struct.unpack("<HHH", self.recv_exact(conn, 6))
+                if width == 0 or x + width > W or y0 + count > H:
+                    raise ValueError("bad rect x=%d y=%d w=%d rows=%d" % (
+                        x, y0, width, count))
+                rows = [self.decode_row(conn, width) for _ in range(count)]
+                pending.append(("rect", y0, count, x, width, rows))
                 continue
             if start >= H or count == 0 or start + count > H:
                 raise ValueError("bad block %d+%d" % (start, count))
-            for r in range(count):
-                data = self.decode_row(conn)
-                with self.lock:
-                    off = (start + r) * ROW_BYTES
-                    self.frame[off:off + ROW_BYTES] = data
+            rows = [self.decode_row(conn, W) for _ in range(count)]
+            pending.append(("rows", start, rows))
 
-    def save_snapshot(self):
-        if not self.snapshot:
-            return
-        now = time.time()
-        if now - self.last_snapshot < 0.5:
-            return
-        self.last_snapshot = now
-        try:
-            with self.lock:
-                raw = bytes(self.frame)
-            img = Image.frombuffer("RGB", (W, H), raw, "raw", "BGR;16", 0, 1)
-            tmp = self.snapshot + ".tmp"
-            img.save(tmp, "PNG")
-            os.replace(tmp, self.snapshot)
-        except Exception:
-            pass
+    def snapshot_loop(self):
+        while not self.stop.is_set():
+            self.snapshot_event.wait(0.2)
+            if self.stop.is_set():
+                break
+            if not self.snapshot_event.is_set():
+                continue
+            self.snapshot_event.clear()
+            now = time.time()
+            if now - self.last_snapshot < 0.5:
+                continue
+            self.last_snapshot = now
+            try:
+                with self.lock:
+                    raw = bytes(self.frame)
+                img = Image.frombuffer("RGB", (W, H), raw, "raw", "BGR;16", 0, 1)
+                tmp = self.snapshot + ".tmp"
+                img.save(tmp, "PNG")
+                os.replace(tmp, self.snapshot)
+            except Exception:
+                pass
 
     def size_changed(self):
         lw = self.label.winfo_width()
@@ -182,16 +243,20 @@ class Viewer:
             th = max(1, int(H * scale))
             if (tw, th) != (W, H):
                 img = img.resize((tw, th), Image.Resampling.BILINEAR)
-            self.photo = ImageTk.PhotoImage(img)
-            self.label.config(image=self.photo, text="")
-            self.last_draw_size = (lw, lh)
+            if self.photo is None or self.size_changed():
+                self.photo = ImageTk.PhotoImage(img)
+                self.label.config(image=self.photo, text="")
+                self.last_draw_size = (lw, lh)
+            else:
+                self.photo.paste(img)
             if not self.first_frame:
                 self.first_frame = True
                 print("viewer: first frame received", flush=True)
-        self.root.after(33, self.update)
+        self.root.after(16, self.update)
 
     def close(self):
         self.stop.set()
+        self.snapshot_event.set()
         if self.server is not None:
             try:
                 self.server.close()

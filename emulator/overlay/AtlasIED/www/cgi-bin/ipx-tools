@@ -1,0 +1,115 @@
+#!/bin/busybox sh
+# CGI helper for the device web UI add-on cards.
+# GET /cgi-bin/ipx-tools?action=health
+# GET /cgi-bin/ipx-tools?action=ping&host=example.com
+# GET /cgi-bin/ipx-tools?action=dns&host=example.com
+
+BB=/bin/busybox
+
+json_escape() {
+  printf '%s' "$1" | $BB tr -d '\r\n' | $BB sed 's/\\/\\\\/g; s/"/\\"/g; s/	/ /g'
+}
+
+urldecode() {
+  local s="$1"
+  s=$(printf '%s' "$s" | $BB sed 's/+/ /g; s/%/\\x/g')
+  $BB printf '%b' "$s"
+}
+
+out_header() {
+  printf 'Content-Type: application/json\r\n'
+  printf 'Cache-Control: no-store\r\n\r\n'
+}
+
+json_lines() {
+  first=1
+  printf '%s\n' "$1" | while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    esc=$(json_escape "$line")
+    if [ "$first" = "1" ]; then first=0; else printf ','; fi
+    printf '"%s"' "$esc"
+  done
+}
+
+query="${QUERY_STRING:-}"
+action=$(printf '%s' "$query" | $BB sed -n 's/.*action=\([^&]*\).*/\1/p')
+[ -n "$action" ] || action="health"
+
+case "$action" in
+  health)
+    uptime_raw=$($BB cat /proc/uptime 2>/dev/null | $BB cut -d' ' -f1)
+    uptime=${uptime_raw%%.*}
+    [ -n "$uptime" ] || uptime=0
+    set -- $($BB cat /proc/loadavg 2>/dev/null)
+    load1="${1:-0}"; load5="${2:-0}"; load15="${3:-0}"
+    mem_total=0; mem_free=0; mem_avail=0
+    while read -r key val unit; do
+      case "$key" in
+        MemTotal:) mem_total="$val" ;;
+        MemFree:) mem_free="$val" ;;
+        MemAvailable:) mem_avail="$val" ;;
+      esac
+    done < /proc/meminfo
+    [ -n "$mem_avail" ] || mem_avail="$mem_free"
+    out_header
+    printf '{"ok":true,"uptime":%s,"load":"%s %s %s","load1":"%s","load5":"%s","load15":"%s","mem_total_kb":%s,"mem_free_kb":%s,"mem_available_kb":%s,"interfaces":{' \
+      "$uptime" "$load1" "$load5" "$load15" "$load1" "$load5" "$load15" \
+      "$mem_total" "$mem_free" "$mem_avail"
+    first=1
+    while IFS= read -r line; do
+      case "$line" in
+        *:*) ;;
+        *) continue ;;
+      esac
+      name=${line%%:*}
+      name=$(printf '%s' "$name" | $BB tr -d ' \t')
+      fields=${line#*:}
+      set -- $fields
+      [ "$#" -ge 9 ] || continue
+      case "$name" in
+        eth0|wlan0) ;;
+        *) continue ;;
+      esac
+      if [ "$first" = "1" ]; then first=0; else printf ','; fi
+      printf '"%s":{"rx_bytes":%s,"rx_packets":%s,"tx_bytes":%s,"tx_packets":%s}' \
+        "$(json_escape "$name")" "${1:-0}" "${2:-0}" "${9:-0}" "${10:-0}"
+    done < /proc/net/dev
+    printf '}}\n'
+    ;;
+
+  ping|dns)
+    host=$(urldecode "$(printf '%s' "$query" | $BB tr '&' '\n' | $BB sed -n 's/^host=//p' | $BB head -n 1)")
+    host=$(printf '%s' "$host" | $BB tr -d ' \t\r\n')
+    case "$host" in
+      ""|*[!A-Za-z0-9.-]*|-*|*..*)
+        out_header
+        printf '{"ok":false,"message":"Enter a valid host name or IP address."}\n'
+        exit 0
+        ;;
+    esac
+    if [ "${#host}" -gt 253 ]; then
+      out_header
+      printf '{"ok":false,"message":"Host name is too long."}\n'
+      exit 0
+    fi
+    if [ "$action" = "ping" ]; then
+      out=$($BB ping -c 3 -W 2 "$host" 2>&1)
+      rc=$?
+      label="ping"
+    else
+      out=$($BB nslookup "$host" 2>&1)
+      rc=$?
+      label="dns"
+    fi
+    out_header
+    printf '{"ok":true,"action":"%s","host":"%s","success":%s,"lines":[%s]}\n' \
+      "$label" "$(json_escape "$host")" \
+      "$([ "$rc" = "0" ] && echo true || echo false)" \
+      "$(json_lines "$out")"
+    ;;
+
+  *)
+    out_header
+    printf '{"ok":false,"message":"Unknown action."}\n'
+    ;;
+esac

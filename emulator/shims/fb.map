@@ -5,6 +5,7 @@
     close;
     ioctl;
     mmap;
+    _ZN6QTimer11setIntervalEi;
   local:
     *;
 };

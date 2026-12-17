@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/syscall.h>
+#include <dlfcn.h>
 
 extern long syscall(long number, ...);
 
@@ -28,9 +29,11 @@ extern long syscall(long number, ...);
 #define FRAME_BYTES ((size_t)FAKE_LINE * FAKE_H)
 #define XVFB_FB "/tmp/xvfb/Xvfb_screen0"
 #define BANNER_FLAG "/tmp/banner.started"
+#define SEQ_PATH "/tmp/fb.seq"
 #define MAX_FB_FDS 16
 
 static unsigned char *screen_mem = NULL;
+static volatile unsigned int *seq_mem = NULL;
 static int screen_fd = -1;
 static int fb_fds[MAX_FB_FDS];
 static int fb_n = 0;
@@ -57,6 +60,23 @@ static void forget_fb_fd(int fd)
             return;
         }
     }
+}
+
+static void open_seq(void)
+{
+    int fd;
+    void *p;
+    if (seq_mem != NULL)
+        return;
+    fd = (int)syscall(SYS_openat, AT_FDCWD, SEQ_PATH, O_RDWR, 0);
+    if (fd < 0)
+        return;
+    p = (void *)syscall(SYS_mmap2, 0, 4096,
+        PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    syscall(SYS_close, fd);
+    if (p == MAP_FAILED)
+        return;
+    seq_mem = (volatile unsigned int *)p;
 }
 
 static int open_screen(void)
@@ -94,6 +114,7 @@ static int open_screen(void)
         return -1;
     }
     screen_mem = (unsigned char *)p + off;
+    open_seq();
     return 0;
 }
 
@@ -103,8 +124,17 @@ static void publish_frame(unsigned int yoff)
         return;
     if (yoff + FAKE_H > FAKE_H * 2)
         yoff = 0;
-    if (yoff != 0) {
-        memcpy(screen_mem, screen_mem + (size_t)yoff * FAKE_LINE, FRAME_BYTES);
+    /* The real MandarkLCD double-buffers the banner, using yoffset 0 for the
+     * visible Xvfb page and 480 for the second page.  Publish which page is
+     * active and let the sender read that page directly, with no full-screen
+     * copy in the emulated CPU. */
+    if (seq_mem) {
+        __asm__ __volatile__("" ::: "memory");
+        seq_mem[1] = (yoff >= FAKE_H) ? 1u : 0u;
+        (*seq_mem)++;
+        __asm__ __volatile__("" ::: "memory");
+        (*seq_mem)++;
+        __asm__ __volatile__("" ::: "memory");
     }
     if (!announced_banner) {
         int fd = (int)syscall(SYS_openat, AT_FDCWD, BANNER_FLAG,
@@ -175,6 +205,25 @@ static int fake_open(const char *path)
         return fd;
     }
     return -2;
+}
+
+/* MandarkLCD runs its banner timer at a fixed 30 fps (33 ms).  Keep the real
+ * MandarkLCD code and raise the timer rate to 50 fps (20 ms).  60 fps
+ * saturates the emulated CPU under QEMU TCG. */
+#define BANNER_FPS 50
+
+typedef void (*qtimer_set_interval_fn)(void *, int);
+
+EXPORT void _ZN6QTimer11setIntervalEi(void *self, int msec)
+{
+    static qtimer_set_interval_fn real_set_interval = NULL;
+    if (!real_set_interval)
+        real_set_interval = (qtimer_set_interval_fn)dlsym(
+            RTLD_NEXT, "_ZN6QTimer11setIntervalEi");
+    if (msec >= 30 && msec <= 34)
+        msec = (1000 + BANNER_FPS / 2) / BANNER_FPS;
+    if (real_set_interval)
+        real_set_interval(self, msec);
 }
 
 EXPORT int open(const char *path, int flags, ...)

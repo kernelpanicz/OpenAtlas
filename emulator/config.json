@@ -157,7 +157,7 @@
     "LogLevel": 3,
     "LoopbackMode": 0,
     "MicType": "Mic",
-    "Model": "IP-INVALID",
+    "Model": "IP-SDMF",
     "PCBSerial": "",
     "ProductSerial": "",
     "RebootOnRegistrationFailure": false,

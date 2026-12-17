@@ -67,6 +67,18 @@ Git Bash includes `curl`, `tar`, `cygpath`, and `powershell.exe`.
 
 6. Change settings in the WebUI. For example, open Administration -> Time to set the time zone.
 
+### WebUI Add-on Cards (Playable Devices)
+
+The emulator injects extra cards into the stock IPX Angular pages. The device WebUI is still the real firmware UI.
+
+- **Status**: live device overview and quick controls (scroll banner test, test audio/display, save, reboot).
+- **Services**: full InformaCast card with server URLs, timing, priority, gain, advanced RTP/audio/logger/flasher options, save, and registration status.
+- **Hardware**: model selector with runtime model apply plus audio, display, microphone, relay, and sensor tests. The default emulated model is `IP-SDMF`.
+- **Network**: interface counters, ping, and DNS lookup.
+- **Administration**: configuration backup download, config summary, save, and reboot.
+
+The startup banner scrolls at a 50 fps target. The emulated CPU saturates at 60 fps under QEMU TCG.
+
 Default ports: WebUI `8080`, API `7436`, updater `1764`, audio `1777`, display viewer `1779`, and optional VNC `5900`. Set `IPX_HTTP_PORT`, `IPX_API_PORT`, `IPX_UPDATER_PORT`, `IPX_AUDIO_PORT`, `IPX_VIEWER_PORT`, or `IPX_VNC_PORT` to change a port. Set `IPX_EMU_WORK` to change the cache folder. Set `IPX_EMU_VIEWER=0` to skip the viewer window, or `IPX_EMU_VNC=1` to start the slower VNC server.
 
 ### Play an MP3 Announcement (Optional)
@@ -85,7 +97,7 @@ This repository includes the unpacked official AtlasIED IPX Firmware Release 1.8
 ## Roadmap
 
 - [x] Remove hold time
-- [ ] Add features to the web ui
+- [x] Add features to the web ui
 
 ## Contributing
 

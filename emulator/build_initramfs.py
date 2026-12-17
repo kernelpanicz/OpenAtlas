@@ -530,6 +530,9 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
 done
 # Xvfb writes an XWD header before the pixels; libfb.so.1 maps the pixel area.
 /bin/busybox dd if=/dev/zero of=/tmp/xvfb/Xvfb_screen0 bs=1 count=1 seek=10485759 2>/dev/null
+# Shared frame sequence counter for tear-free screen snapshots.
+/bin/busybox dd if=/dev/zero of=/tmp/fb.seq bs=4096 count=1 2>/dev/null
+/bin/busybox chmod 666 /tmp/fb.seq 2>/dev/null
 # Send the Xvfb screen to the host viewer (fast path, no VNC encoding).
 /usr/bin/fbsend 10.0.2.2 __VIEWER_PORT__ > /tmp/fbsend.log 2>&1 &
 # Optional VNC server for the virtual X display (host port 5900).
